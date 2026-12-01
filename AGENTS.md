@@ -78,8 +78,11 @@ everything else on Supabase.
 - Small, boring code. No speculative abstractions.
 - Imported modules are stateless: no module-level signals, mutable variables or listeners registered
   on import. Client state is created by the root component (`App`) and reaches components through
-  Preact context (`UiContext` in `ui.tsx`, `SessionContext` in `app.tsx`); `session.ts`, `route.ts`
-  and `validity.ts` export functions that take or return values.
+  Preact context (`UiContext` in `ui.tsx`, `SessionContext` in `session.tsx`); `route.ts` and
+  `validity.ts` export functions that take or return values.
+- One module per routed page in `web/src/pages/` (kebab-case, one route each, e.g.
+  `inbox-message.tsx` for `#/inbox/:id`); `app.tsx` keeps only `App`, `Nav` and the router. Pages
+  never import pages: what several pages use goes in `ui.tsx`; all session code in `session.tsx`.
 - Prefer `map`/`filter`/`Object.fromEntries` over loops that push into an array or fill a record.
   Avoid `reduce` that builds objects. Descriptive names (`field`, `index`), not single letters.
 - Exports go in one list at the end of the module (`export { … }` / `export type { … }`), never

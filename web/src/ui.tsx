@@ -2,7 +2,18 @@
 import type { Signal } from "@preact/signals";
 import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
-import { type Failure, retryable } from "./call.ts";
+import type { Database } from "../../supabase/functions/_glue/db.types.ts";
+import { innerMessage } from "./message.ts";
+import { go } from "./route.ts";
+import {
+  currentKey,
+  type Profile,
+  type ProfileKey,
+  type ProfileProof,
+  useSession,
+} from "./session.tsx";
+import type { Api } from "./supabase.ts";
+import { callFunction, type Failure, fromRpc, type Result, retryable } from "./call.ts";
 import { type Levels, validityOf } from "./validity.ts";
 
 // What the building blocks read from the page: the route (NavBar) and the viewer's key validity
@@ -315,6 +326,333 @@ function Handle({ username, fingerprint }: { username: string; fingerprint?: str
   );
 }
 
+// ---------------------------------------------------------------------------
+// Shared by several pages
+// ---------------------------------------------------------------------------
+
+type KeyChallenge = { challenge: string; fingerprint: string; userIds: string[] };
+
+// One request at a time: `busy` while it runs; on failure, the error and a retry that sends
+// the same request again.
+function useCall() {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<{ failure: Failure; retry: () => void } | null>(null);
+  const run = async <T,>(request: () => Promise<Result<T>>, onData: (data: T) => void) => {
+    setBusy(true);
+    setFailed(null);
+    const result = await request();
+    setBusy(false);
+    if (result.failure) {
+      return setFailed({ failure: result.failure, retry: () => run(request, onData) });
+    }
+    onData(result.data);
+  };
+  const error = failed && <ErrorNotice failure={failed.failure} onRetry={failed.retry} />;
+  return { busy, run, error };
+}
+
+// Public Storage object per key (docs/contracts.md ## Keys).
+function keyUrl(api: Api, fingerprint: string): string {
+  return api.storage.from("keys").getPublicUrl(`${fingerprint}.asc`).data.publicUrl;
+}
+
+async function loadKeyFile(api: Api, fingerprint: string): Promise<Result<string>> {
+  try {
+    const response = await fetch(keyUrl(api, fingerprint));
+    if (response.ok) return { data: await response.text() };
+    return { failure: { code: "unavailable", message: "Couldn't load the key file." } };
+  } catch {
+    return { failure: { code: "network", message: "Couldn't reach Wax. Check your connection." } };
+  }
+}
+
+// Same name as the Edge Functions use (supabase/functions/_domain/messages.ts keyFileName).
+function keyFileName(username: string, fingerprint: string): string {
+  return `wax-key-${username}-${fingerprint}.asc`;
+}
+
+// A user's key file under the name the message commands expect.
+function KeyFileLink({ api, username, fingerprint }: {
+  api: Api;
+  username: string;
+  fingerprint: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(() => loadKeyFile(api, fingerprint), setText);
+  }, [fingerprint]);
+  if (error) return error;
+  if (text === null) return <span>Loading key file…</span>;
+  return <DownloadLink file={keyFileName(username, fingerprint)} text={text} />;
+}
+
+// "key published … · GitHub @x ✓": what search results and new senders show.
+function summary(publishedAt: string | null | undefined, github: string[]): string {
+  const key = publishedAt ? `key published ${ago(publishedAt)}` : "no key";
+  const proofs = github.length
+    ? github.map((account) => `GitHub @${account} ✓`).join(", ")
+    : "no GitHub proof";
+  return `${key} · ${proofs}`;
+}
+
+// Sending and receiving need the signed-in user's current key.
+function NeedsKey() {
+  return (
+    <p>
+      <a href="#/me">Publish a key</a> to send and receive messages.
+    </p>
+  );
+}
+
+// `own`: the signed-in user's profile on #/me, where they add and remove proofs.
+function ProfileView({ api, profile, own }: { api: Api; profile: Profile; own?: boolean }) {
+  const { username, profile: mine } = useSession();
+  const keys = profile.keys ?? [];
+  const key = currentKey(keys);
+  const canSend = key && username.value && profile.username !== username.value &&
+    currentKey(mine.value?.keys);
+  return (
+    <>
+      <h1>
+        <Handle username={profile.username!} fingerprint={key?.fingerprint} />
+      </h1>
+      <h2>Key</h2>
+      {key
+        ? (
+          <>
+            <code class="fingerprint">{short(key.fingerprint!)}</code>
+            <p>Anyone can import it:</p>
+            <CopyBox
+              text={`curl -sf ${keyUrl(api, key.fingerprint!)} | gpg --import`}
+              hint={`Check that gpg prints ${short(key.fingerprint!)}.`}
+            />
+          </>
+        )
+        : <p>{keys.length > 0 ? "Key revoked; no current key." : "No published key."}</p>}
+      {canSend && (
+        <div class="row">
+          <button type="button" onClick={() => go(`#/send/${profile.username}`)}>
+            Send message
+          </button>
+        </div>
+      )}
+      {profile.username === username.value && (
+        <p>
+          <a href="#/settings">Manage your keys</a>
+        </p>
+      )}
+      <Proofs api={api} proofs={profile.proofs ?? []} own={own} />
+      {keys.length > 0 && <KeyHistory api={api} keys={keys} />}
+    </>
+  );
+}
+
+function Proofs({ api, proofs, own }: { api: Api; proofs: ProfileProof[]; own?: boolean }) {
+  const { reloadProfile } = useSession();
+  const { busy, run, error } = useCall();
+  return (
+    <>
+      <h2>GitHub</h2>
+      {proofs.length === 0 && <p>No GitHub proof.</p>}
+      <ul class="keys">
+        {proofs.map((proof) => (
+          <li key={proof.id}>
+            <a href={`https://gist.github.com/${proof.github}/${proof.gist_id}`}>@{proof.github}</a>
+            <span class="meta">
+              {proof.stale
+                ? <span class="stale">made with an older key</span>
+                : <span class="ok">verified {ago(proof.verified_at!)}</span>}
+              {own && (
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      async () => fromRpc(await api.rpc("remove_github_proof", { id: proof.id! })),
+                      reloadProfile,
+                    )}
+                >
+                  Remove
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {error}
+      {own && (
+        <p>
+          <a href="#/me/github">Add a GitHub proof</a>
+        </p>
+      )}
+    </>
+  );
+}
+
+function KeyHistory({ api, keys }: { api: Api; keys: ProfileKey[] }) {
+  return (
+    <>
+      <h2>Key history</h2>
+      <ul class="keys">
+        {keys.map((record) => (
+          <li>
+            <code class="fingerprint">{short(record.fingerprint!)}</code>
+            <span class="meta">
+              <a href={keyUrl(api, record.fingerprint!)}>key file</a>
+              {" · "}
+              published {ago(record.published_at!)}
+              {record.revoked_at
+                ? <span class="stale">revoked {ago(record.revoked_at)}</span>
+                : record.replaced_by
+                ? <span class="meta-note">replaced</span>
+                : <span class="ok">current</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+// Two pages, one command each: export the key (then key-challenge), then sign the challenge
+// (then publish-key). Replacing a key signs with the new and the current key.
+function PublishKey(
+  { api, replacing, again }: { api: Api; replacing?: ProfileKey; again?: boolean },
+) {
+  const [typed, setTyped] = useState("");
+  const [started, setStarted] = useState<{ publicKey: string; challenge: KeyChallenge } | null>(
+    null,
+  );
+  const { reloadProfile } = useSession();
+  const { busy, run, error } = useCall();
+  const names = replacing || again
+    ? ["New public key", "Sign challenge"]
+    : ["Username", "Public key", "Sign challenge"];
+  const offset = names.length === 2 ? 0 : 1;
+
+  if (!started) {
+    // gpg prints fingerprints in groups of four; accept that and normalize.
+    const normalized = typed.replaceAll(" ", "").toUpperCase();
+    const fingerprint = /^([0-9A-F]{40}|[0-9A-F]{64})$/.test(normalized) ? normalized : "";
+    const keyFile = `wax-public-key-${fingerprint}.asc`;
+    return (
+      <>
+        <Steps current={offset} names={names} />
+        <h1>{replacing ? "Replace your key" : "Publish your public key"}</h1>
+        {again && (
+          <Notice>Your key is revoked. Publish a new one, signed by the new key alone.</Notice>
+        )}
+        <label>
+          {replacing || again ? "Your new key's" : "Your key's"} fingerprint (shown by{" "}
+          <code>gpg --list-keys</code>)
+          <input
+            value={typed}
+            placeholder="40 hex characters"
+            onInput={(event) => setTyped(event.currentTarget.value)}
+          />
+        </label>
+        {fingerprint
+          ? (
+            <>
+              <p>Export the public key:</p>
+              <CopyBox
+                text={`gpg --armor --export --output ${keyFile} ${fingerprint}`}
+                hint={`Writes ${keyFile} in the current directory.`}
+              />
+              {error}
+              <FileBox
+                file={keyFile}
+                submit="Next"
+                busy={busy}
+                onSubmit={(publicKey) => {
+                  run(
+                    () => callFunction<KeyChallenge>(api, "key-challenge", { publicKey }),
+                    (challenge) => setStarted({ publicKey, challenge }),
+                  );
+                }}
+              />
+            </>
+          )
+          : typed && <p class="error">A fingerprint is 40 hex characters (spaces are fine).</p>}
+      </>
+    );
+  }
+
+  const { publicKey, challenge } = started;
+  const fingerprint = challenge.fingerprint;
+  const challengeFile = `wax-key-challenge-${fingerprint}.asc`;
+  const signers = replacing ? [fingerprint, replacing.fingerprint!] : [fingerprint];
+  return (
+    <>
+      <Steps current={offset + 1} names={names} />
+      <h1>Prove you hold the private key</h1>
+      <p>
+        Key <code>{short(fingerprint)}</code>. Its user IDs become public:
+      </p>
+      <ul>
+        {challenge.userIds.map((userId) => <li key={userId}>{userId}</li>)}
+      </ul>
+      <p>
+        Sign this challenge within 10 minutes{replacing
+          ? (
+            <>
+              , with the new key and your current key <code>{short(replacing.fingerprint!)}</code>
+            </>
+          )
+          : ""}:
+      </p>
+      <CopyBox
+        text={clearsignCommand(challenge.challenge, challengeFile, signers)}
+        hint={`gpg asks for your passphrase, then writes ${challengeFile}.`}
+      />
+      {error}
+      <FileBox
+        file={challengeFile}
+        submit={replacing ? "Replace key" : "Publish key"}
+        busy={busy}
+        onSubmit={(signed) => {
+          run(
+            () => callFunction(api, "publish-key", { publicKey, signed }),
+            async () => {
+              await reloadProfile();
+              go("#/me");
+            },
+          );
+        }}
+      />
+      <p>
+        <button type="button" class="secondary" onClick={() => setStarted(null)}>
+          Start over
+        </button>
+      </p>
+    </>
+  );
+}
+
+type Message = Database["api"]["CompositeTypes"]["message"];
+
+// One message for the message pages: loads it, and `back` links to its list. `encrypted` is
+// what users download (web/src/message.ts).
+function useMessage(api: Api, id: string, box: "inbox" | "outbox", onLoaded?: () => void) {
+  const [message, setMessage] = useState<Message | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(async () => fromRpc(await api.rpc("message", { id })), (loaded) => {
+      setMessage(loaded);
+      onLoaded?.();
+    });
+  }, [id]);
+  const back = (
+    <p>
+      <a href={`#/${box}`}>← {box === "inbox" ? "Inbox" : "Outbox"}</a>
+    </p>
+  );
+  const encrypted = message ? innerMessage(message.signed!) ?? "" : "";
+  return { message, error, back, encrypted };
+}
+
 export {
   ago,
   clearsignCommand,
@@ -323,12 +661,22 @@ export {
   ErrorNotice,
   FileBox,
   Handle,
+  KeyFileLink,
+  keyFileName,
+  keyUrl,
+  loadKeyFile,
   NavBar,
+  NeedsKey,
   Notice,
+  ProfileView,
+  PublishKey,
   Seal,
   short,
   Steps,
+  summary,
   UiContext,
+  useCall,
+  useMessage,
   useUi,
 };
 export type { UiState };
