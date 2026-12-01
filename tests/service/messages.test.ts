@@ -1,6 +1,6 @@
 import { after, describe, it } from "node:test";
 import { expect } from "@std/expect";
-import { as, closeSql } from "../harness/db.ts";
+import { as, closeSql, sql } from "../harness/db.ts";
 import {
   correspondent,
   createChallenge,
@@ -115,6 +115,20 @@ describe("store_message", () => {
       const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
       await setSenderStatus(recipient, sender, "ignored");
       for (let count = 0; count < 10; count++) await storeMessage(sender, recipient);
+      const dropped = await storeMessage(sender, recipient);
+
+      const result = await sender.client.rpc("message", { id: dropped.id });
+
+      expect(result.error?.code).toBe("WX003");
+    });
+  });
+
+  describe("when the sender was ignored more than 30 days ago", () => {
+    it("drops the message", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await sql()`
+        insert into private.sender_statuses (recipient_id, sender_id, status, created_at)
+        values (${recipient.id}, ${sender.id}, 'ignored', now() - interval '31 days')`;
       const dropped = await storeMessage(sender, recipient);
 
       const result = await sender.client.rpc("message", { id: dropped.id });

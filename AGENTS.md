@@ -5,6 +5,12 @@ everything else on Supabase.
 
 - The client never handles private keys. Private-key operations are shown as copyable `gpg`
   commands; the user pastes the output back.
+- Say "sender status" (`new`/`accepted`/`ignored`), never "trust".
+
+## Database
+
+- Store facts (events, history, `created_at`); derive states from them. Don't add a column that
+  existing rows already determine; write a function instead (e.g. `private.is_hidden(message)`).
 
 ## Edge Functions
 
@@ -27,8 +33,10 @@ everything else on Supabase.
   then the file. Functions are idempotent: resending the same request after a partial failure
   finishes the job. A failed write after the database commit is `unavailable` (503); clients offer
   Retry on `unavailable`, `internal` and network errors.
-- SQL errors reach clients through `fromRpc` (WX003 → `bad_request`, WX004 → `conflict`); anything
-  else is logged and reported as `internal`.
+- SQL errors reach clients through `fromRpc` (WX002 → `unauthorized`, WX003 → `bad_request`, WX004 →
+  `conflict`); anything else is logged and reported as `internal`.
+- Calls to outside services (GitHub, email) are passed in as functions (e.g. `fetchGist`,
+  `SendEmail`); handlers pass the real ones.
 
 ## Tests
 
@@ -47,9 +55,10 @@ everything else on Supabase.
   `await expect(result).rejects…`.
 - Setup should be correct by construction (literal inputs that visibly meet the precondition), so it
   never needs its own assertions.
-- Real crypto, no mocks: use `tests/harness/gpg.ts` (throwaway keyrings) and the same gpg commands
-  users run. Check results the way users get them (e.g. import into a fresh gpg keyring), not
-  through openpgp internals.
+- Real crypto and database, no mocks; outside services (GitHub, email) get fakes through the
+  injected function. Use `tests/harness/gpg.ts` (throwaway keyrings) and the same gpg commands users
+  run. Check results the way users get them (e.g. import into a fresh gpg keyring), not through
+  openpgp internals.
 - No test-only constructors. Build branded values through the production path, against the database
   (`tests/harness/keys.ts` `publishGpgKey`).
 - `deno test` only type-checks what tests import; Edge Function `index.ts` files are covered by
