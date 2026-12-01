@@ -114,36 +114,6 @@ function MockControls() {
 // Pages
 // ---------------------------------------------------------------------------
 
-function Home() {
-  const [query, setQuery] = useState("");
-  const results = Object.values(profiles.value).filter((profile) =>
-    query && profile.username.includes(query.toLowerCase())
-  );
-  return (
-    <>
-      <h1>Wax</h1>
-      <p>
-        A directory of OpenPGP keys, linked to GitHub accounts, and a way to send signed, encrypted
-        messages. Your private key never leaves your machine: Wax shows you gpg commands to run.
-      </p>
-      <input
-        type="search"
-        placeholder="Search usernames"
-        value={query}
-        onInput={(event) => setQuery(event.currentTarget.value)}
-      />
-      <ul class="results">
-        {results.map((profile) => (
-          <li>
-            <ProfileSummary profile={profile} link />
-          </li>
-        ))}
-      </ul>
-      {query && results.length === 0 && <p>No one found.</p>}
-    </>
-  );
-}
-
 function ProfileSummary({ profile, link }: { profile: Profile; link?: boolean }) {
   const key = currentKey(profile);
   const verified = profile.proofs.filter((proof) => !proof.stale);
@@ -151,7 +121,7 @@ function ProfileSummary({ profile, link }: { profile: Profile; link?: boolean })
     <div class="summary">
       {link
         ? (
-          <a href={`#/u/${profile.username}`}>
+          <a href={`./#/u/${profile.username}`}>
             <Handle username={profile.username} />
           </a>
         )
@@ -171,38 +141,20 @@ function ProfileSummary({ profile, link }: { profile: Profile; link?: boolean })
   );
 }
 
-// Public Storage object per key (docs/contracts.md ## Keys).
-function keyUrl(fingerprint: string): string {
-  return `https://project.supabase.co/storage/v1/object/public/keys/${fingerprint}.asc`;
-}
-
-function ProfilePage({ username }: { username: string }) {
-  const profile = profiles.value[username];
-  if (!profile) return <p>No user @{username}.</p>;
-  const key = currentKey(profile);
-  const isMe = session.value?.username === username;
+// The profile and key parts of #/me are in the real app (web/src/app.tsx); proofs and sending
+// are still here.
+function Me() {
+  const user = session.value;
+  if (!user?.username || !currentKey(me.value)) return <RequireSignIn />;
   return (
     <>
       <h1>
-        <Handle username={profile.username} />
+        <Handle username={user.username} />
       </h1>
-      <h2>Key</h2>
-      {key
-        ? (
-          <>
-            <code class="fingerprint">{short(key.fingerprint)}</code>
-            <p>Import it:</p>
-            <CopyBox
-              text={`curl -sf ${keyUrl(key.fingerprint)} | gpg --import`}
-              hint={`Check that gpg prints ${short(key.fingerprint)}.`}
-            />
-          </>
-        )
-        : <p>No published key.</p>}
       <h2>GitHub</h2>
-      {profile.proofs.length === 0 && <p>No proofs.</p>}
+      {me.value!.proofs.length === 0 && <p>No proofs.</p>}
       <ul>
-        {profile.proofs.map((proof) => (
+        {me.value!.proofs.map((proof) => (
           <li>
             @{proof.github} {proof.stale
               ? <span class="stale">made with an older key</span>
@@ -210,53 +162,21 @@ function ProfilePage({ username }: { username: string }) {
           </li>
         ))}
       </ul>
-      <h2>Key history</h2>
-      <ul class="keys">
-        {profile.keys.map((record, index) => (
-          <li>
-            <code class="fingerprint">{short(record.fingerprint)}</code>
-            <span class="meta">
-              <a href={keyUrl(record.fingerprint)}>key file</a>
-              {" · "}
-              published {ago(record.published)}
-              {record.revoked
-                ? <span class="stale">revoked {ago(record.revoked)}</span>
-                : index === 0
-                ? <span class="ok">current</span>
-                : <span class="meta-note">replaced</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {!isMe && key && <SendButton username={username} />}
-    </>
-  );
-}
-
-function SendButton({ username }: { username: string }) {
-  if (!session.value) {
-    return (
-      <p>
-        <a href="#/login">Sign in</a> to send a message.
-      </p>
-    );
-  }
-  if (!currentKey(me.value)) {
-    return <Notice>Publish your key first: messages are signed with it.</Notice>;
-  }
-  return <button type="button" onClick={() => go(`#/send/${username}`)}>Send message</button>;
-}
-
-// Sign-up, publishing and replacing keys are in the real app (web/src/app.tsx).
-function Me() {
-  const user = session.value;
-  if (!user?.username || !currentKey(me.value)) return <RequireSignIn />;
-  return (
-    <>
-      <ProfilePage username={user.username} />
       <p>
         <a href="#/me/github">Add a GitHub proof</a>
       </p>
+      <h2>Send</h2>
+      <ul>
+        {Object.keys(profiles.value)
+          .filter((name) => name !== user.username)
+          .map((name) => (
+            <li>
+              <a href={`#/send/${name}`}>
+                Message <Handle username={name} />
+              </a>
+            </li>
+          ))}
+      </ul>
     </>
   );
 }
@@ -679,9 +599,11 @@ function Page() {
   switch (first) {
     case "":
     case undefined:
-      return <Home />;
-    case "u":
-      return <ProfilePage username={second ?? ""} />;
+      return (
+        <p>
+          Home, search and profiles are in the <a href="./">app</a>. Mock pages: #/me.
+        </p>
+      );
     case "me":
       return second === "github" ? <GithubProof /> : <Me />;
     case "send":

@@ -1,12 +1,14 @@
 // The app. Pages not built yet are still in the mock (web/mock.html), which shrinks as they
 // move here. Pages and flows: docs/ui.md; calls: docs/contracts.md.
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Database } from "../../supabase/functions/_shared/db.types.ts";
 import { callFunction, type Failure, fromRpc, type Result } from "./call.ts";
 import { go, route } from "./route.ts";
 import {
   account,
   currentKey,
   loadProfile,
+  type Profile,
   profile,
   type ProfileKey,
   signIn,
@@ -57,7 +59,25 @@ function keyUrl(api: Api, fingerprint: string): string {
 // Pages
 // ---------------------------------------------------------------------------
 
-function Home() {
+type SearchResult = Database["api"]["CompositeTypes"]["search_result"];
+
+// Search as you type; a late response never replaces a newer one.
+function Home({ api }: { api: Api }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const latest = useRef(0);
+  const { run, error } = useCall();
+  useEffect(() => {
+    const request = ++latest.current;
+    if (!query.trim()) return setResults(null);
+    const timer = setTimeout(() => {
+      run(
+        async () => fromRpc(await api.rpc("search", { query: query.trim() })),
+        (rows) => request === latest.current && setResults(rows),
+      );
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
   return (
     <>
       <h1>Wax</h1>
@@ -65,8 +85,33 @@ function Home() {
         A directory of OpenPGP keys, linked to GitHub accounts, and a way to send signed, encrypted
         messages. Your private key never leaves your machine: Wax shows you gpg commands to run.
       </p>
-      {account.value === null && <a href="#/login">Sign in or sign up</a>}
-      {username.value && <a href="#/me">Your keys</a>}
+      {account.value === null && (
+        <p>
+          <a href="#/login">Sign in or sign up</a>
+        </p>
+      )}
+      <input
+        type="search"
+        placeholder="Search usernames"
+        value={query}
+        onInput={(event) => setQuery(event.currentTarget.value)}
+      />
+      {error}
+      <ul class="results">
+        {results?.map((result) => (
+          <li key={result.username}>
+            <div class="summary">
+              <a href={`#/u/${result.username}`}>
+                <Handle username={result.username!} />
+              </a>
+              <span>
+                {result.published_at ? `key published ${ago(result.published_at)}` : "no key"}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {results?.length === 0 && <p>No one found.</p>}
     </>
   );
 }
@@ -137,26 +182,55 @@ function ChooseUsername({ api }: { api: Api }) {
 }
 
 // Sign-up, then the user's own keys.
+// Sign-up (publishing a key), then the user's own profile.
 function Me({ api }: { api: Api }) {
-  const name = username.value;
-  const keys = profile.value?.keys;
-  if (!name || !keys) return <p>Loading…</p>;
-  const key = currentKey(keys);
+  const own = profile.value;
+  if (!own?.keys) return <p>Loading…</p>;
   // After revoking their key, the user publishes a new one (signed by it alone).
-  if (!key) return <PublishKey api={api} again={keys.length > 0} />;
+  if (!currentKey(own.keys)) return <PublishKey api={api} again={own.keys.length > 0} />;
+  return <ProfileView api={api} profile={own} />;
+}
+
+// Anyone's profile, signed in or not.
+function ProfilePage({ api, name }: { api: Api; name: string }) {
+  const [loaded, setLoaded] = useState<Profile | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(async () => fromRpc(await api.rpc("profile", { username: name })), setLoaded);
+  }, [name]);
+  if (error) return error;
+  if (!loaded) return <p>Loading…</p>;
+  if (!loaded.username) return <p>No user @{name}.</p>;
+  return <ProfileView api={api} profile={loaded} />;
+}
+
+function ProfileView({ api, profile }: { api: Api; profile: Profile }) {
+  const keys = profile.keys ?? [];
+  const key = currentKey(keys);
   return (
     <>
       <h1>
-        <Handle username={name} />
+        <Handle username={profile.username!} />
       </h1>
       <h2>Key</h2>
-      <code class="fingerprint">{short(key.fingerprint!)}</code>
-      <p>Anyone can import it:</p>
-      <CopyBox
-        text={`curl -sf ${keyUrl(api, key.fingerprint!)} | gpg --import`}
-        hint={`Check that gpg prints ${short(key.fingerprint!)}.`}
-      />
-      <KeyHistory api={api} keys={keys} />
+      {key
+        ? (
+          <>
+            <code class="fingerprint">{short(key.fingerprint!)}</code>
+            <p>Anyone can import it:</p>
+            <CopyBox
+              text={`curl -sf ${keyUrl(api, key.fingerprint!)} | gpg --import`}
+              hint={`Check that gpg prints ${short(key.fingerprint!)}.`}
+            />
+          </>
+        )
+        : <p>{keys.length > 0 ? "Key revoked; no current key." : "No published key."}</p>}
+      {profile.username === username.value && (
+        <p>
+          <a href="#/settings">Manage your keys</a>
+        </p>
+      )}
+      {keys.length > 0 && <KeyHistory api={api} keys={keys} />}
     </>
   );
 }
@@ -424,7 +498,8 @@ function Page({ api }: { api: Api }) {
   const [, first, second] = route.value.slice(1).split("/");
   // Signed in without a username: always choose one first.
   if (account.value && username.value === null) return <ChooseUsername api={api} />;
-  if (first === "" || first === undefined) return <Home />;
+  if (first === "" || first === undefined) return <Home api={api} />;
+  if (first === "u" && second) return <ProfilePage api={api} name={second} />;
   if (first === "login") return <Login api={api} />;
   if (account.value === undefined || (account.value && username.value === undefined)) {
     return <p>Loading…</p>;

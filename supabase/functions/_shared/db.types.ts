@@ -28,6 +28,16 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      search: {
+        Args: { query: string };
+        Returns: Database["api"]["CompositeTypes"]["search_result"][];
+        SetofOptions: {
+          from: "*";
+          to: "search_result";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
     };
     Enums: {
       [_ in never]: never;
@@ -42,6 +52,11 @@ export type Database = {
         published_at: string | null;
         replaced_by: string | null;
         revoked_at: string | null;
+      };
+      search_result: {
+        username: string | null;
+        fingerprint: string | null;
+        published_at: string | null;
       };
     };
   };

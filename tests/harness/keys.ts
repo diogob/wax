@@ -39,9 +39,8 @@ function uniqueFingerprint(): string {
   return crypto.randomUUID().replaceAll("-", "").toUpperCase().padEnd(40, "0");
 }
 
-async function userWithName() {
+async function userWithName(username = uniqueUsername()) {
   const user = await createTestUser();
-  const username = uniqueUsername();
   await user.client.rpc("claim_username", { name: username });
   return { ...user, username };
 }

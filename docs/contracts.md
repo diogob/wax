@@ -57,6 +57,12 @@ replaced_by, revoked_at}`; `replaced_by` is the key that superseded it.
 The current key is the first one, unless it is revoked. Key bodies are not included: they are served
 from the key URL (`## Keys`). For an unknown username both fields are null.
 
+### `api.search(query)` → `[{username, fingerprint, published_at}]`
+
+Public (anon too). Usernames starting with `query` (case-insensitive; `_` is literal), ordered by
+username, at most 20. `fingerprint` and `published_at` are the current key's; null if the user has
+none or it is revoked. A query that can't start a username returns `[]`, not an error.
+
 ### `key-challenge` `{publicKey}` → `{challenge, fingerprint, userIds}`
 
 Checks the key (limits and cleaning below; not expired or revoked; has an encryption subkey) and

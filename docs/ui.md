@@ -22,8 +22,9 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
 - Errors: a failed call shows its message. On `unavailable`, `internal` and network errors it also
   shows **Retry**, which sends the same request again (the first one may have succeeded; every call
   is idempotent). `bad_request` and `conflict` need the user to change something.
-- The app (`web/src/app.tsx`) has sign-in, username, publish, replace and revoke. Everything else is
-  still in the mock (`/mock.html`), which loses each page once the real one exists.
+- The app (`web/src/app.tsx`) has search, profiles, sign-in, username, publish, replace and revoke.
+  Everything else is still in the mock (`/mock.html`), which loses each page once the real one
+  exists.
 
 ## Pages
 
@@ -31,7 +32,7 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
 | --------------- | ------------------- | -------------------------------------------------- |
 | `#/`            | anyone              | What Wax is, search                                |
 | `#/login`       | signed out          | Email form (magic link)                            |
-| `#/u/:username` | anyone              | Profile; "Send message" if the caller has a key    |
+| `#/u/:username` | anyone              | Profile; "Send message" once sending exists        |
 | `#/me`          | signed in           | Onboarding until done, then own profile and proofs |
 | `#/inbox`       | signed in, with key | Received messages                                  |
 | `#/outbox`      | signed in, with key | Sent messages                                      |
