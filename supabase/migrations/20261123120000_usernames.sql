@@ -1,5 +1,5 @@
 -- Usernames: each account claims one, once. Same format as the `User` field in statements
--- (supabase/functions/_shared/statements.ts).
+-- (supabase/functions/_domain/statements.ts).
 
 create table private.usernames (
   -- No cascade: account deletion purges Wax rows first (the immutability guard blocks it otherwise).

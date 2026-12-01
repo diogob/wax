@@ -9,7 +9,7 @@ backend on Supabase. One toolchain: Deno.
 web/                  Preact + signals client (src/ bundled, public/ copied as-is)
 config/               client runtime config (production.json committed, local.json generated)
 supabase/migrations/  database (schemas: private, api, service)
-supabase/functions/   Edge Functions; _shared/db.types.ts is shared with web and tests
+supabase/functions/   Edge Functions; _glue/db.types.ts is shared with web and tests
 tests/                deno test: db/ (direct SQL, rolled back) and api/ (supabase-js)
 scripts/              dev server, local config writer
 ```

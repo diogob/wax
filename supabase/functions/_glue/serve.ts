@@ -1,5 +1,5 @@
 import { requireUser } from "./auth.ts";
-import { type ErrorCode, WaxError } from "./errors.ts";
+import { type ErrorCode, WaxError } from "../_domain/errors.ts";
 
 const status: Record<ErrorCode, number> = {
   unauthorized: 401,

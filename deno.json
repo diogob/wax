@@ -28,7 +28,7 @@
       "command": "deno test -A --env-file=.env.local",
       "dependencies": ["test:reset"]
     },
-    "gen:types": "supabase gen types typescript --local --schema api,service > supabase/functions/_shared/db.types.ts && deno fmt supabase/functions/_shared/db.types.ts"
+    "gen:types": "supabase gen types typescript --local --schema api,service > supabase/functions/_glue/db.types.ts && deno fmt supabase/functions/_glue/db.types.ts"
   },
   "fmt": {
     "lineWidth": 100,

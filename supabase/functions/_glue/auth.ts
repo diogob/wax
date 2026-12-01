@@ -1,5 +1,5 @@
 import { userClient } from "./db.ts";
-import { WaxError } from "./errors.ts";
+import { WaxError } from "../_domain/errors.ts";
 
 /**
  * Resolves the caller's user id from their JWT.

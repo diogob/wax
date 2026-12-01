@@ -1,6 +1,6 @@
 // Calls to Edge Functions and RPCs, with errors in one shape. Retry rules: docs/ui.md.
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
-import type { ErrorCode } from "../../supabase/functions/_shared/errors.ts";
+import type { ErrorCode } from "../../supabase/functions/_domain/errors.ts";
 import type { Api } from "./supabase.ts";
 
 type Failure = { code: ErrorCode | "network"; message: string };
@@ -36,7 +36,7 @@ async function callFunction<T>(
   return { failure: internalFailure };
 }
 
-// SQLSTATEs raised by Wax SQL functions (supabase/functions/_shared/errors.ts); their messages
+// SQLSTATEs raised by Wax SQL functions (supabase/functions/_domain/errors.ts); their messages
 // start with "<code>: ".
 const sqlCodes: Record<string, ErrorCode> = {
   WX002: "unauthorized",

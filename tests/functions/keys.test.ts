@@ -1,11 +1,11 @@
 import { after, before, describe, it } from "node:test";
 import { expect } from "@std/expect";
-import { serviceClient } from "../../supabase/functions/_shared/db.ts";
+import { serviceClient } from "../../supabase/functions/_glue/db.ts";
 import {
   readOwnKey,
   revokeOwnKey,
   storeRevocation,
-} from "../../supabase/functions/_shared/keys.ts";
+} from "../../supabase/functions/_domain/keys.ts";
 import {
   createGpgKey,
   type GpgKey,

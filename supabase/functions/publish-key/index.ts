@@ -6,18 +6,18 @@
 //   this key             retry of the request that published it (the response was lost, or
 //                        the file upload failed): verified as the first time, only the file
 //                        is written again. Clients offer "Retry" and resend the same body.
-import { type ServiceClient, serviceClient } from "../_shared/db.ts";
-import { WaxError } from "../_shared/errors.ts";
+import { type ServiceClient, serviceClient } from "../_glue/db.ts";
+import { WaxError } from "../_domain/errors.ts";
 import {
   type PublishedKey,
   readCurrentKey,
   type ReplacedKey,
   storeKey,
   writeKeyFile,
-} from "../_shared/keys.ts";
-import { type PublishableKey, readKeyToPublish, verifyClearsigned } from "../_shared/pgp.ts";
-import { json, readStrings, serveAuthenticated, siteUrl } from "../_shared/serve.ts";
-import { type KeyChallenge, parseKeyChallenge } from "../_shared/statements.ts";
+} from "../_domain/keys.ts";
+import { type PublishableKey, readKeyToPublish, verifyClearsigned } from "../_domain/pgp.ts";
+import { json, readStrings, serveAuthenticated, siteUrl } from "../_glue/serve.ts";
+import { type KeyChallenge, parseKeyChallenge } from "../_domain/statements.ts";
 
 serveAuthenticated(async (req, { userId }) => {
   const { publicKey, signed } = await readStrings(req, ["publicKey", "signed"]);

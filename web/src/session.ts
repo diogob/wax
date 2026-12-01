@@ -1,7 +1,7 @@
 // The signed-in user: auth session, username, and own profile. Undefined while loading.
 import { signal } from "@preact/signals";
 import { fromRpc, type Result } from "./call.ts";
-import type { Database } from "../../supabase/functions/_shared/db.types.ts";
+import type { Database } from "../../supabase/functions/_glue/db.types.ts";
 import type { Api } from "./supabase.ts";
 
 type Profile = Database["api"]["CompositeTypes"]["profile"];

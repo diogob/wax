@@ -4,7 +4,7 @@ import {
   readKeyToPublish,
   revokeKey,
   verifyClearsigned,
-} from "../../supabase/functions/_shared/pgp.ts";
+} from "../../supabase/functions/_domain/pgp.ts";
 import {
   certifiedBy,
   certifiers,

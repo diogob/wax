@@ -2,7 +2,7 @@
 // and the key files (keys/<FINGERPRINT>.asc in the public `keys` bucket). The database is the
 // source of truth; files are derived from it and rewritten on retry.
 // Rules: docs/contracts.md "## Keys". Crypto lives in pgp.ts; Edge Functions use this module.
-import type { ServiceClient } from "./db.ts";
+import type { ServiceClient } from "../_glue/db.ts";
 import { fromRpc, WaxError } from "./errors.ts";
 import { type PublishableKey, type RevokedKey, revokeKey } from "./pgp.ts";
 import type { KeyChallenge } from "./statements.ts";

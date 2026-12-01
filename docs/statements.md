@@ -1,6 +1,6 @@
 # Signed statements
 
-Everything a user signs for Wax. Implemented in `supabase/functions/_shared/statements.ts`.
+Everything a user signs for Wax. Implemented in `supabase/functions/_domain/statements.ts`.
 
 ## Rules
 

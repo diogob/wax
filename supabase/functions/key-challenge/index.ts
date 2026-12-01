@@ -1,9 +1,9 @@
 // Step 1 of publishing a key: check the key and return the statement to sign with it.
-import { fromRpc } from "../_shared/errors.ts";
-import { serviceClient } from "../_shared/db.ts";
-import { readKeyToPublish } from "../_shared/pgp.ts";
-import { json, readStrings, serveAuthenticated, siteUrl } from "../_shared/serve.ts";
-import { buildKeyChallenge } from "../_shared/statements.ts";
+import { fromRpc } from "../_domain/errors.ts";
+import { serviceClient } from "../_glue/db.ts";
+import { readKeyToPublish } from "../_domain/pgp.ts";
+import { json, readStrings, serveAuthenticated, siteUrl } from "../_glue/serve.ts";
+import { buildKeyChallenge } from "../_domain/statements.ts";
 
 serveAuthenticated(async (req, { userId }) => {
   const { publicKey } = await readStrings(req, ["publicKey"]);

@@ -8,9 +8,13 @@ everything else on Supabase.
 
 ## Edge Functions
 
-- Layers: `index.ts` handlers → domain modules (`_shared/keys.ts`: RPCs and Storage around
+- Layers: `index.ts` handlers → domain modules (`_domain/keys.ts`: RPCs and Storage around
   `ServiceClient`) → `pgp.ts` (crypto only, no Wax types; openpgp types never leave it). Handlers
   make no `.rpc()` calls; keep dependencies one-way.
+- `_domain/`: Wax's rules (keys, statements, crypto, error codes), including modules that work
+  through Supabase RPCs and Storage. `_glue/`: the platform (Edge Functions HTTP, auth, the Supabase
+  client, generated types). Domain modules may only take `_glue/db.ts` types (e.g. `ServiceClient`);
+  glue never holds Wax rules.
 - A handler reads its input, works out which case applies, and calls one function per case with
   validated, typed arguments (see `publish-key`).
 - Values that passed a check get a branded type that only the checking function can make (a
@@ -36,7 +40,7 @@ everything else on Supabase.
 - `deno task test [args]` passes args to `deno test` (e.g. a path or `--filter`).
 - Structure: root `describe` = exported function name (one per function); second level =
   `describe("when …")`, the precondition; `it` = how the function responds.
-- Test files mirror the module under test (`_shared/pgp.ts` → `tests/functions/pgp.test.ts`).
+- Test files mirror the module under test (`_domain/pgp.ts` → `tests/functions/pgp.test.ts`).
 - Each `it` has three blocks separated by blank lines: setup (all preconditions), subject
   (`const result = …`), assertion. One assertion per test.
 - For throws use `const result = () => f()`; for rejections keep the unawaited promise and

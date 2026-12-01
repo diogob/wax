@@ -1,7 +1,7 @@
 // The app. Pages not built yet are still in the mock (web/mock.html), which shrinks as they
 // move here. Pages and flows: docs/ui.md; calls: docs/contracts.md.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Database } from "../../supabase/functions/_shared/db.types.ts";
+import type { Database } from "../../supabase/functions/_glue/db.types.ts";
 import { callFunction, type Failure, fromRpc, type Result } from "./call.ts";
 import { go, route } from "./route.ts";
 import {

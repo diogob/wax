@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "../../supabase/functions/_shared/db.types.ts";
+import type { Database } from "../../supabase/functions/_glue/db.types.ts";
 
 type Api = SupabaseClient<Database, "api">;
 

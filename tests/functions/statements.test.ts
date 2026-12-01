@@ -7,8 +7,8 @@ import {
   parseGithubProof,
   parseKeyChallenge,
   parseMessage,
-} from "../../supabase/functions/_shared/statements.ts";
-import { verifyClearsigned } from "../../supabase/functions/_shared/pgp.ts";
+} from "../../supabase/functions/_domain/statements.ts";
+import { verifyClearsigned } from "../../supabase/functions/_domain/pgp.ts";
 import { clearsign, createGpgKey, type GpgKey, killAgent, signEncrypt } from "../harness/gpg.ts";
 
 const origin = "http://127.0.0.1:5173";

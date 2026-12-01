@@ -1,9 +1,9 @@
 // Published keys for tests. publishGpgKey goes through the production code with a real gpg
 // key; the SQL helpers below call the service functions directly with placeholder keys, for
 // tests of the SQL side, which only stores and compares.
-import { serviceClient } from "../../supabase/functions/_shared/db.ts";
-import { type OwnKey, readOwnKey, storeKey } from "../../supabase/functions/_shared/keys.ts";
-import { readKeyToPublish } from "../../supabase/functions/_shared/pgp.ts";
+import { serviceClient } from "../../supabase/functions/_glue/db.ts";
+import { type OwnKey, readOwnKey, storeKey } from "../../supabase/functions/_domain/keys.ts";
+import { readKeyToPublish } from "../../supabase/functions/_domain/pgp.ts";
 import { createTestUser } from "./clients.ts";
 import { as, uniqueUsername } from "./db.ts";
 import type { GpgKey } from "./gpg.ts";

@@ -6,7 +6,7 @@ How the browser talks to Supabase, per flow. Statement formats: `docs/statements
   (`statements.ts` is the only implementation; `WAX_SITE_URL` is a function secret). They call
   `service.*` functions with the service role.
 - **`api.*` RPCs** do everything else. They return composite types; tables stay in `private`.
-- Errors: functions return `{ error, message }` with codes from `_shared/errors.ts`; SQL raises
+- Errors: functions return `{ error, message }` with codes from `_domain/errors.ts`; SQL raises
   `WX…` SQLSTATEs, which functions translate.
 
 ## Flows
