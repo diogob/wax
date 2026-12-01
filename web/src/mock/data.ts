@@ -1,5 +1,6 @@
 // In-memory fake backend for the UI mock. Nothing here talks to Supabase.
 import { computed, signal } from "@preact/signals";
+import { validity } from "../validity.ts";
 
 type Trust = "unknown" | "accepted" | "ignored";
 
@@ -135,6 +136,12 @@ function signInAsAlice() {
     },
   };
   trust.value = { bob: "accepted" };
+  // As if imported from gpg (seal colours); set in memory only, not in localStorage.
+  validity.value = {
+    [fakeFingerprint("alice")]: "ultimate",
+    [fakeFingerprint("bob-2")]: "full",
+    [fakeFingerprint("carol")]: "marginal",
+  };
   messages.value = [];
   receive("bob", true, daysAgo(3));
   receive("carol", false, daysAgo(1));
@@ -142,6 +149,7 @@ function signInAsAlice() {
 
 function signOut() {
   session.value = null;
+  validity.value = {};
   location.hash = "#/";
 }
 

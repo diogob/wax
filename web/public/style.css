@@ -430,6 +430,20 @@ button.danger {
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
 }
 
+/* The key's validity in the viewer's gpg moves the wax along the spectrum: red (unknown, the
+   default), orange, green, blue. Yellow is skipped: it doesn't read against the light background. */
+.seal[data-validity="marginal"] {
+  --wax: light-dark(#b8580f, #e08a3c);
+}
+
+.seal[data-validity="full"] {
+  --wax: light-dark(#2f7a3a, #5cb86a);
+}
+
+.seal[data-validity="ultimate"] {
+  --wax: light-dark(#2856b8, #6a8fe6);
+}
+
 .seal-wax {
   fill: var(--wax);
 }

@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { type Failure, retryable } from "./call.ts";
 import { route } from "./route.ts";
+import { validityOf } from "./validity.ts";
 
 function CopyBox({ text, hint }: { text: string; hint?: string }) {
   const [copied, setCopied] = useState(false);
@@ -27,8 +28,10 @@ type Chosen = { name: string; text: string };
 // The command writes its output to a file; the user drops or picks that file here. `extra`
 // renders more buttons next to submit, and can fill in a file (the mock's example files).
 function FileBox(
-  { file, submit, busy, onSubmit, extra }: {
+  { file, submit, busy, onSubmit, extra, armored = true }: {
     file: string;
+    // false: any text file (onSubmit checks it); true: must be ASCII-armored gpg output.
+    armored?: boolean;
     submit: string;
     busy?: boolean;
     onSubmit: (text: string) => string | void;
@@ -44,8 +47,9 @@ function FileBox(
     setChosen({ name: picked.name, text: await picked.text() });
   };
   const send = () => {
-    if (!chosen?.text.includes("-----BEGIN PGP")) {
-      return setError(`${chosen?.name} doesn't look like gpg output.`);
+    if (!chosen) return;
+    if (armored && !chosen.text.includes("-----BEGIN PGP")) {
+      return setError(`${chosen.name} doesn't look like gpg output.`);
     }
     setError(onSubmit(chosen.text) ?? "");
   };
@@ -227,11 +231,12 @@ function NavBar(
   );
 }
 
-// A wax seal stamped with the user's initial. The blob's outline is derived from the username, so
-// each user's seal keeps the same shape. Colour comes from the CSS variable --wax (configurable
-// per user later).
-function sealOutline(username: string): string {
-  const seed = [...username].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+// A wax seal stamped with the user's initial. The blob's outline is derived from the user's current
+// key's fingerprint, so a changed shape means a different key; with no current key it's a plain
+// circle. The colour comes from the CSS variable --wax, set by the key's validity in the viewer's
+// gpg (style.css): red for unknown, along the spectrum to blue for ultimate.
+function sealOutline(fingerprint: string): string {
+  const seed = [...fingerprint].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
   // A number in [0, 1) per point and purpose, from the seed; the same every render.
   const random = (index: number, salt: number) => {
     const mixed = Math.imul(seed ^ (index * 2654435761) ^ (salt * 40503), 2246822519);
@@ -256,11 +261,19 @@ function sealOutline(username: string): string {
   return `M ${midpoint(count - 1)} ${curves.join(" ")} Z`;
 }
 
-function Seal({ username }: { username: string }) {
+// `fingerprint`: the user's current key, if any.
+function Seal({ username, fingerprint }: { username: string; fingerprint?: string | null }) {
   const initial = username[0]!.toUpperCase();
   return (
-    <svg class="seal" viewBox="0 0 40 40" aria-hidden="true">
-      <path class="seal-wax" d={sealOutline(username)} />
+    <svg
+      class="seal"
+      data-validity={validityOf(fingerprint)}
+      viewBox="0 0 40 40"
+      aria-hidden="true"
+    >
+      {fingerprint
+        ? <path class="seal-wax" d={sealOutline(fingerprint)} />
+        : <circle class="seal-wax" cx="20" cy="20" r="17" />}
       <circle class="seal-ring" cx="20" cy="20" r="11.5" />
       <text class="seal-shine" x="20" y="20.8">{initial}</text>
       <text class="seal-letter" x="20" y="20">{initial}</text>
@@ -268,10 +281,10 @@ function Seal({ username }: { username: string }) {
   );
 }
 
-function Handle({ username }: { username: string }) {
+function Handle({ username, fingerprint }: { username: string; fingerprint?: string | null }) {
   return (
     <span class="handle">
-      <Seal username={username} />
+      <Seal username={username} fingerprint={fingerprint} />
       <span>@{username}</span>
     </span>
   );

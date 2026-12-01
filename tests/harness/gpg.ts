@@ -102,6 +102,27 @@ async function importedValidity(armored: string): Promise<string> {
   return colons.split("\n").find((line) => line.startsWith("pub:"))!.split(":")[1]!;
 }
 
+// Imports `key` into `viewer`'s keyring and certifies it locally, as users mark a key they checked
+// (gpg --lsign-key): it becomes fully valid for `viewer`.
+async function lsignKey(viewer: GpgKey, key: GpgKey): Promise<void> {
+  await importKey(viewer, key.publicKey);
+  await gpg(viewer.home, ["--quick-lsign-key", key.fingerprint]);
+}
+
+async function importKey(viewer: GpgKey, armored: string): Promise<void> {
+  await gpg(viewer.home, ["--import"], armored);
+}
+
+// Sets `viewer`'s ownertrust in `key` (gpg --import-ownertrust levels: 4 marginal, 5 full).
+async function setOwnertrust(viewer: GpgKey, key: GpgKey, level: 4 | 5): Promise<void> {
+  await gpg(viewer.home, ["--import-ownertrust"], `${key.fingerprint}:${level}:\n`);
+}
+
+// The listing users import for seal colours: gpg --list-keys --with-colons > wax-key-validity.txt
+function listKeys(viewer: GpgKey): Promise<string> {
+  return gpg(viewer.home, ["--list-keys", "--with-colons"]);
+}
+
 // `key`'s public key with `count` more user IDs.
 async function withExtraUserIds(key: GpgKey, count: number): Promise<string> {
   for (let index = 0; index < count; index++) {
@@ -151,8 +172,12 @@ export {
   createGpgKey,
   exportSecretKey,
   importedValidity,
+  importKey,
   killAgent,
+  listKeys,
+  lsignKey,
   revocationCertificate,
+  setOwnertrust,
   signEncrypt,
   withExtraUserIds,
 };

@@ -16,6 +16,7 @@ import {
   username,
 } from "./session.ts";
 import type { Api } from "./supabase.ts";
+import { clearValidity, importValidity, validity } from "./validity.ts";
 import {
   ago,
   clearsignCommand,
@@ -102,7 +103,7 @@ function Home({ api }: { api: Api }) {
           <li key={result.username}>
             <div class="summary">
               <a href={`#/u/${result.username}`}>
-                <Handle username={result.username!} />
+                <Handle username={result.username!} fingerprint={result.fingerprint} />
               </a>
               <span>
                 {result.published_at ? `key published ${ago(result.published_at)}` : "no key"}
@@ -210,7 +211,7 @@ function ProfileView({ api, profile }: { api: Api; profile: Profile }) {
   return (
     <>
       <h1>
-        <Handle username={profile.username!} />
+        <Handle username={profile.username!} fingerprint={key?.fingerprint} />
       </h1>
       <h2>Key</h2>
       {key
@@ -405,11 +406,59 @@ function Settings({ api }: { api: Api }) {
           </button>
         )}
       </div>
+      <SealColours />
       <h2>Account</h2>
       <p>{account.value?.email}</p>
       <div class="row">
         <button type="button" class="secondary" onClick={() => signOut(api)}>Sign out</button>
       </div>
+    </>
+  );
+}
+
+// Seal colours come from the key validity in the user's own gpg, imported here and kept in this
+// browser (web/src/validity.ts).
+function SealColours() {
+  const file = "wax-key-validity.txt";
+  const count = Object.keys(validity.value).length;
+  const [imported, setImported] = useState(false);
+  return (
+    <>
+      <h2>Seal colours</h2>
+      <p>
+        A seal's colour shows how valid your gpg considers that user's current key: red unknown,
+        orange marginal, green full, blue ultimate (your own keys). Sign a key you've checked with
+        {" "}
+        <code>gpg --lsign-key</code>{" "}
+        to make it full. The list stays in this browser; Wax never sees it.
+      </p>
+      <CopyBox
+        text={`gpg --list-keys --with-colons > ${file}`}
+        hint={`Run it again and re-import after you sign or trust keys.`}
+      />
+      <FileBox
+        key={count}
+        file={file}
+        armored={false}
+        submit="Import"
+        onSubmit={(text) => {
+          const failure = importValidity(text);
+          if (!failure) setImported(true);
+          return failure;
+        }}
+      />
+      {imported && <p>Imported: {count} keys above unknown.</p>}
+      {count > 0 && (
+        <div class="row">
+          <button
+            type="button"
+            class="secondary"
+            onClick={() => (clearValidity(), setImported(false))}
+          >
+            Forget imported colours
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -484,7 +533,16 @@ function Nav() {
     <NavBar
       links={account.value && (
         <div class="links" id="nav-links">
-          <a href="#/me">{name ? <Handle username={name} /> : "Finish sign-up"}</a>
+          <a href="#/me">
+            {name
+              ? (
+                <Handle
+                  username={name}
+                  fingerprint={currentKey(profile.value?.keys)?.fingerprint}
+                />
+              )
+              : "Finish sign-up"}
+          </a>
           <a href="#/settings">Settings</a>
         </div>
       )}

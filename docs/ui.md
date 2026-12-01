@@ -16,8 +16,14 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
   sender's profile, GitHub proofs and key history, so the inbox shows these prominently.
 - Profiles and search are public (no sign-in needed).
 - Every Wax handle is shown with its seal: an SVG wax seal stamped with the username's first letter.
-  The outline is derived from the username, so it stays the same. Wax colour is one CSS variable
-  (`--wax`), later chosen per user. Pages never load anything from third parties.
+  The outline is derived from the fingerprint of the user's current key, so a new key changes the
+  shape; with no current key (none published, or revoked) the seal is a plain circle. The wax colour
+  is the validity of the user's current key in the viewer's own gpg, along the spectrum: red unknown
+  (the default, also for no key, never, expired or revoked), orange marginal, green full, blue
+  ultimate (your own keys). Settings imports it from
+  `gpg --list-keys --with-colons > wax-key-validity.txt`; it stays in the browser (localStorage,
+  fingerprint → level) and is never sent to Wax. A new key is red until gpg validates it. Pages
+  never load anything from third parties.
 
 - Errors: a failed call shows its message. On `unavailable`, `internal` and network errors it also
   shows **Retry**, which sends the same request again (the first one may have succeeded; every call
@@ -65,4 +71,5 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
 7. **Settings**: replace key (same as publishing; the challenge command signs with
    `-u NEW -u CURRENT`), revoke any of your keys that isn't revoked yet (drop the `gpg --gen-revoke`
    output file, or the `openpgp-revocs.d/<FPR>.rev` gpg made with the key), ignored senders with
-   "Un-ignore", delete account, sign out.
+   "Un-ignore", import seal colours (key validity from gpg, kept in the browser), delete account,
+   sign out.

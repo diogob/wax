@@ -6,7 +6,7 @@ import {
   clearsignCommand,
   CopyBox,
   FileBox as RealFileBox,
-  Handle,
+  Handle as RealHandle,
   NavBar,
   Notice,
   short,
@@ -33,6 +33,12 @@ import {
 // ---------------------------------------------------------------------------
 // Layout
 // ---------------------------------------------------------------------------
+
+// The real Handle, given the user's current key so the seal takes its validity colour.
+function Handle({ username }: { username: string }) {
+  const fingerprint = currentKey(profiles.value[username])?.fingerprint;
+  return <RealHandle username={username} fingerprint={fingerprint} />;
+}
 
 // The real FileBox, plus a button that fills in an example file.
 function FileBox(
