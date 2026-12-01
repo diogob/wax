@@ -37,6 +37,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      mark_read: { Args: { id: string }; Returns: undefined };
       message: {
         Args: { id: string };
         Returns: Database["api"]["CompositeTypes"]["message"];
@@ -86,6 +87,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      unread_count: { Args: never; Returns: number };
     };
     Enums: {
       sender_status: "new" | "accepted" | "ignored";
@@ -101,6 +103,7 @@ export type Database = {
         sender_fingerprint: string | null;
         sent_at: string | null;
         status: Database["api"]["Enums"]["sender_status"] | null;
+        unread: boolean | null;
       };
       message: {
         id: string | null;

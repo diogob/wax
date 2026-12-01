@@ -27,6 +27,7 @@ How the browser talks to Supabase, per flow. Statement formats: `docs/statements
 | Search                | `api.search(query)`                                                    | —                                                              |
 | Inbox / outbox        | `api.inbox()`, `api.outbox()`, `api.message(id)`                       | —                                                              |
 | Set a sender's status | `api.set_sender_status(username, status)`                              | —                                                              |
+| Unread                | `api.unread_count()`; `api.mark_read(id)` when a message is opened     | —                                                              |
 | Ignored senders       | `api.ignored_senders()`                                                | —                                                              |
 | Delete the account    | `delete-account` `{username}` (typed to confirm)                       | `service.delete_account`, then key files, then the auth user   |
 
@@ -205,6 +206,9 @@ validity (which colour the seals, docs/ui.md); its levels avoid gpg's words on p
 - Ignored senders are not told: `send-message` accepts their messages as usual. The first 10, within
   30 days of the ignore, are stored hidden; after either limit is reached, new ones are dropped
   without being stored. The sender sees a normal success either way.
+- Read: a message is read once its recipient opens it (`api.mark_read`, a `message_reads` row), or
+  once they change the sender's status after it arrived. `api.inbox()` marks unread rows; the nav
+  shows `api.unread_count()`.
 - New-message email: sent for `new` (the knock) and `accepted` senders, never for `ignored`.
 - Out of scope: a `known` status, introductions (later, as an explicit action by the introducer),
   signed vouching (`gpg --sign-key`).

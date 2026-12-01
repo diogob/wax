@@ -43,8 +43,12 @@ type Session = {
   account: Signal<Account | null | undefined>;
   username: Signal<string | null | undefined>;
   profile: Signal<Profile | undefined>;
+  // Unread inbox messages (the nav shows them); undefined until loaded.
+  unread: Signal<number | undefined>;
   // Reloads the signed-in user's profile (after publishing or revoking a key).
   reloadProfile: () => Promise<void>;
+  // Reloads the unread count (after opening a message or changing a sender's status).
+  reloadUnread: () => Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -59,13 +63,20 @@ function createSession(api: Api): Session {
   const account = signal<Account | null | undefined>(undefined);
   const username = signal<string | null | undefined>(undefined);
   const profile = signal<Profile | undefined>(undefined);
+  const unread = signal<number | undefined>(undefined);
   const reloadProfile = async () => {
     if (!username.peek()) return;
     const result = await loadProfile(api, username.peek()!);
     if (result.failure) return console.error(result.failure);
     profile.value = result.data;
   };
-  return { account, username, profile, reloadProfile };
+  const reloadUnread = async () => {
+    if (!username.peek()) return;
+    const result = fromRpc(await api.rpc("unread_count"));
+    if (result.failure) return console.error(result.failure);
+    unread.value = result.data;
+  };
+  return { account, username, profile, unread, reloadProfile, reloadUnread };
 }
 
 // A new account (or signing out): forget the previous user's data, then load the new one's.
@@ -73,11 +84,12 @@ async function switchAccount(api: Api, session: Session, next: Account | null) {
   session.account.value = next;
   session.username.value = next ? undefined : null;
   session.profile.value = undefined;
+  session.unread.value = undefined;
   if (!next) return;
   const result = await loadUsername(api);
   if (result.failure) return console.error(result.failure);
   session.username.value = result.data ?? null;
-  await session.reloadProfile();
+  await Promise.all([session.reloadProfile(), session.reloadUnread()]);
 }
 
 type KeyChallenge = { challenge: string; fingerprint: string; userIds: string[] };
@@ -695,10 +707,14 @@ function Send({ api, name }: { api: Api; name: string }) {
 type InboxMessage = Database["api"]["CompositeTypes"]["inbox_message"];
 
 function Inbox({ api }: { api: Api }) {
-  const { profile } = useSession();
+  const { profile, reloadUnread } = useSession();
   const [messages, setMessages] = useState<InboxMessage[] | null>(null);
   const { busy, run, error } = useCall();
-  const reload = () => run(async () => fromRpc(await api.rpc("inbox")), setMessages);
+  const reload = () =>
+    run(async () => fromRpc(await api.rpc("inbox")), (rows) => {
+      setMessages(rows);
+      reloadUnread();
+    });
   useEffect(() => {
     reload();
   }, []);
@@ -719,7 +735,7 @@ function Inbox({ api }: { api: Api }) {
           const sender = message.sender!;
           if (message.status === "accepted") {
             return (
-              <li key={message.id}>
+              <li key={message.id} class={message.unread ? "unread" : ""}>
                 <a href={`#/inbox/${message.id}`}>
                   <Handle username={sender} fingerprint={message.sender_fingerprint} />
                 </a>
@@ -784,10 +800,18 @@ type Message = Database["api"]["CompositeTypes"]["message"];
 
 // A received (`inbox`) or sent (`outbox`) message: download it and decrypt it with gpg.
 function MessagePage({ api, id, box }: { api: Api; id: string; box: "inbox" | "outbox" }) {
+  const { reloadUnread } = useSession();
   const [message, setMessage] = useState<Message | null>(null);
   const { run, error } = useCall();
   useEffect(() => {
-    run(async () => fromRpc(await api.rpc("message", { id })), setMessage);
+    run(async () => fromRpc(await api.rpc("message", { id })), async (loaded) => {
+      setMessage(loaded);
+      if (box !== "inbox") return;
+      // Opening it is what makes it read; a failure only leaves it counted as unread.
+      const marked = fromRpc(await api.rpc("mark_read", { id }));
+      if (marked.failure) return console.error(marked.failure);
+      reloadUnread();
+    });
   }, [id]);
   const back = (
     <p>
@@ -1137,10 +1161,12 @@ function RevokeKey({ api }: { api: Api }) {
 // ---------------------------------------------------------------------------
 
 function Nav() {
-  const { account, username, profile } = useSession();
+  const { account, username, profile, unread } = useSession();
   const name = username.value;
+  const count = unread.value ?? 0;
   return (
     <NavBar
+      dot={count > 0}
       links={account.value && (
         <div class="links" id="nav-links">
           <a href="#/me">
@@ -1155,7 +1181,7 @@ function Nav() {
           </a>
           {currentKey(profile.value?.keys) && (
             <>
-              <a href="#/inbox">Inbox</a>
+              <a href="#/inbox">Inbox{count > 0 && ` (${count})`}</a>
               <a href="#/outbox">Outbox</a>
             </>
           )}

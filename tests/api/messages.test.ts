@@ -165,3 +165,91 @@ describe("ignored_senders", () => {
     });
   });
 });
+
+describe("mark_read", () => {
+  describe("when the sender is not accepted", () => {
+    it("fails with WX003", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      const { id } = await storeMessage(sender, recipient);
+
+      const result = await recipient.client.rpc("mark_read", { id });
+
+      expect(result.error?.code).toBe("WX003");
+    });
+  });
+
+  describe("when the caller is the sender", () => {
+    it("fails with WX003", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "accepted");
+      const { id } = await storeMessage(sender, recipient);
+
+      const result = await sender.client.rpc("mark_read", { id });
+
+      expect(result.error?.code).toBe("WX003");
+    });
+  });
+
+  describe("when the message is already read", () => {
+    it("succeeds", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "accepted");
+      const { id } = await storeMessage(sender, recipient);
+      await recipient.client.rpc("mark_read", { id });
+
+      const result = await recipient.client.rpc("mark_read", { id });
+
+      expect(result.error).toBeNull();
+    });
+  });
+});
+
+describe("unread_count", () => {
+  describe("when a new sender wrote", () => {
+    it("counts the message", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await storeMessage(sender, recipient);
+
+      const result = await recipient.client.rpc("unread_count");
+
+      expect(result.data).toBe(1);
+    });
+  });
+
+  describe("when the recipient accepted the sender after the message", () => {
+    it("doesn't count it", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await storeMessage(sender, recipient);
+      await setSenderStatus(recipient, sender, "accepted");
+
+      const result = await recipient.client.rpc("unread_count");
+
+      expect(result.data).toBe(0);
+    });
+  });
+
+  describe("when an accepted sender wrote again", () => {
+    it("counts the new message", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "accepted");
+      await storeMessage(sender, recipient);
+
+      const result = await recipient.client.rpc("unread_count");
+
+      expect(result.data).toBe(1);
+    });
+  });
+
+  describe("when the recipient opened the message", () => {
+    it("doesn't count it", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "accepted");
+      const { id } = await storeMessage(sender, recipient);
+      await recipient.client.rpc("mark_read", { id });
+
+      const result = await recipient.client.rpc("unread_count");
+
+      expect(result.data).toBe(0);
+    });
+  });
+});

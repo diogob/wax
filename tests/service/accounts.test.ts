@@ -97,4 +97,17 @@ describe("delete_account", () => {
       expect(result.data).toEqual([]);
     });
   });
+
+  describe("when the user had a read message", () => {
+    it("erases the account", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "accepted");
+      const { id } = await storeMessage(sender, recipient);
+      await recipient.client.rpc("mark_read", { id });
+
+      const result = deleteAccount(recipient, recipient.username);
+
+      await expect(result).resolves.toEqual([`${recipient.fingerprint}.asc`]);
+    });
+  });
 });
