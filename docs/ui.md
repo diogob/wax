@@ -60,8 +60,8 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
    history) → "Send message" (one page) → download `wax-key-<user>-<fingerprint>.asc` → copy the
    command, which encrypts to that file with `gpg -f` (no import), type the message → drop its
    output file. If one knock applies, say so.
-5. **Inbox**: rows show sender, time and trust.
-   - `unknown`: sender's profile summary, "Show message" and "Ignore".
+5. **Inbox**: rows show sender, time and sender status.
+   - `new`: sender's profile summary, "Show message" and "Ignore".
    - `accepted`: open the message: download `wax-from-<user>-<id>.asc` and the sender's key
      `wax-key-<user>-<fingerprint>.asc`, then copy `gpg --import <key> && gpg --decrypt <file>`.
      Importing lets gpg check the inner signature; re-importing a known key is harmless.

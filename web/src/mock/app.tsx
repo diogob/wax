@@ -21,12 +21,12 @@ import {
   type Profile,
   profiles,
   receive,
+  senderStatus,
+  senderStatusOf,
   session,
   signInAsAlice,
   signOut,
   SITE,
-  trust,
-  trustOf,
   updateProfile,
 } from "./data.ts";
 
@@ -70,7 +70,7 @@ function Nav() {
   const user = session.value;
   const unread =
     messages.value.filter((message) =>
-      message.to === user?.username && !message.read && trustOf(message.from) !== "ignored"
+      message.to === user?.username && !message.read && senderStatusOf(message.from) !== "ignored"
     ).length;
   return (
     <NavBar
@@ -377,7 +377,7 @@ function Inbox() {
   const username = session.value?.username;
   if (!username || !currentKey(me.value)) return <RequireSignIn />;
   const received = messages.value.filter((message) =>
-    message.to === username && trustOf(message.from) !== "ignored"
+    message.to === username && senderStatusOf(message.from) !== "ignored"
   );
   return (
     <>
@@ -386,7 +386,7 @@ function Inbox() {
       <ul class="messages">
         {received.map((message) => {
           const sender = profiles.value[message.from]!;
-          if (trustOf(message.from) === "accepted") {
+          if (senderStatusOf(message.from) === "accepted") {
             return (
               <li class={message.read ? "" : "unread"}>
                 <a href={`#/inbox/${message.id}`}>
@@ -397,16 +397,16 @@ function Inbox() {
             );
           }
           return (
-            <li class="unknown">
+            <li class="new-sender">
               <p>
-                <strong>Unknown sender</strong> · {ago(message.sent)}
+                <strong>New sender</strong> · {ago(message.sent)}
               </p>
               <ProfileSummary profile={sender} link />
               <div class="row">
                 <button
                   type="button"
                   onClick={() => {
-                    trust.value = { ...trust.value, [message.from]: "accepted" };
+                    senderStatus.value = { ...senderStatus.value, [message.from]: "accepted" };
                     go(`#/inbox/${message.id}`);
                   }}
                 >
@@ -416,7 +416,7 @@ function Inbox() {
                   type="button"
                   class="secondary"
                   onClick={() => {
-                    trust.value = { ...trust.value, [message.from]: "ignored" };
+                    senderStatus.value = { ...senderStatus.value, [message.from]: "ignored" };
                     markRead(message.id);
                   }}
                 >
@@ -534,7 +534,7 @@ function Outbox() {
 function Settings() {
   const username = session.value?.username;
   if (!username) return <RequireSignIn />;
-  const ignored = Object.entries(trust.value)
+  const ignored = Object.entries(senderStatus.value)
     .filter(([, level]) => level === "ignored")
     .map(([sender]) => sender);
   return (
@@ -549,7 +549,7 @@ function Settings() {
             <button
               type="button"
               class="secondary"
-              onClick={() => (trust.value = { ...trust.value, [sender]: "unknown" })}
+              onClick={() => (senderStatus.value = { ...senderStatus.value, [sender]: "new" })}
             >
               Un-ignore
             </button>

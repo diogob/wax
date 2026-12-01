@@ -26,7 +26,7 @@ How the browser talks to Supabase, per flow. Statement formats: `docs/statements
 | View a profile        | `api.profile(username)`                                             | —                                                              |
 | Search                | `api.search(query)`                                                 | —                                                              |
 | Inbox / outbox        | `api.inbox()`, `api.outbox()`, `api.message(id)`                    | —                                                              |
-| Set trust in a sender | `api.set_trust(username, level)`                                    | —                                                              |
+| Set a sender's status | `api.set_sender_status(username, status)`                           | —                                                              |
 
 Error codes per call are added as each flow is implemented.
 
@@ -146,23 +146,24 @@ which profile. Wax keeps its own copy instead.
   user's most recent fresh proof, or null. The client builds the URL from the Supabase project URL.
 - The client's CSP allows images only from the Supabase project.
 
-## Trust
+## Sender status
 
-Anyone with a published key can message anyone with one. Each recipient privately rates senders;
-only the recipient sees their ratings, and the sender is never told.
+Anyone with a published key can message anyone with one. Each recipient privately sets a status per
+sender; only the recipient sees it, and the sender is never told. It is unrelated to gpg's trust and
+validity (which colour the seals, docs/ui.md); its levels avoid gpg's words on purpose.
 
-| Level      | Set by         | Inbox                                                         |
+| Status     | Set by         | Inbox                                                         |
 | ---------- | -------------- | ------------------------------------------------------------- |
-| `unknown`  | default        | sender profile + proofs; content hidden behind "Show message" |
+| `new`      | default        | sender profile + proofs; content hidden behind "Show message" |
 | `accepted` | "Show message" | content shown                                                 |
 | `ignored`  | "Ignore"       | messages hidden                                               |
 
-- One knock: `send-message` rejects a message from an `unknown` sender while a previous message from
-  them to the same recipient is unread. A message is read once the recipient clicks "Show message"
-  or "Ignore"; being listed in the inbox doesn't count.
+- One knock: `send-message` rejects a message from a `new` sender while a previous message from them
+  to the same recipient is unread. A message is read once the recipient clicks "Show message" or
+  "Ignore"; being listed in the inbox doesn't count.
 - Ignored senders are not told: `send-message` accepts their messages as usual. The first 10, within
   30 days of the ignore, are stored hidden; after either limit is reached, new ones are dropped
   without being stored. The sender sees a normal success either way.
-- New-message email: sent for `unknown` (the knock) and `accepted` senders, never for `ignored`.
-- Out of scope: a `known` level, introductions (later, as an explicit action by the introducer),
+- New-message email: sent for `new` (the knock) and `accepted` senders, never for `ignored`.
+- Out of scope: a `known` status, introductions (later, as an explicit action by the introducer),
   signed vouching (`gpg --sign-key`).

@@ -2,7 +2,7 @@
 import { computed, signal } from "@preact/signals";
 import { validity } from "../validity.ts";
 
-type Trust = "unknown" | "accepted" | "ignored";
+type SenderStatus = "new" | "accepted" | "ignored";
 
 type Proof = { github: string; created: string; stale: boolean };
 
@@ -90,7 +90,7 @@ const messages = signal<Message[]>([]);
 // Recipients who have accepted the signed-in user, so one knock doesn't apply to them.
 const acceptsMe = ["bob"];
 // How the signed-in user rates each sender.
-const trust = signal<Record<string, Trust>>({});
+const senderStatus = signal<Record<string, SenderStatus>>({});
 
 const me = computed(() => {
   const username = session.value?.username;
@@ -102,8 +102,8 @@ function currentKey(profile: Profile | undefined): KeyRecord | undefined {
   return key && !key.revoked ? key : undefined;
 }
 
-function trustOf(sender: string): Trust {
-  return trust.value[sender] ?? "unknown";
+function senderStatusOf(sender: string): SenderStatus {
+  return senderStatus.value[sender] ?? "new";
 }
 
 function updateProfile(username: string, change: (profile: Profile) => Profile) {
@@ -135,7 +135,7 @@ function signInAsAlice() {
       proofs: [{ github: "alice-gh", created: daysAgo(89), stale: false }],
     },
   };
-  trust.value = { bob: "accepted" };
+  senderStatus.value = { bob: "accepted" };
   // As if imported from gpg (seal colours); set in memory only, not in localStorage.
   validity.value = {
     [fakeFingerprint("alice")]: "ultimate",
@@ -164,12 +164,12 @@ export {
   now,
   profiles,
   receive,
+  senderStatus,
+  senderStatusOf,
   session,
   signInAsAlice,
   signOut,
   SITE,
-  trust,
-  trustOf,
   updateProfile,
 };
-export type { KeyRecord, Message, Profile, Proof, Session, Trust };
+export type { KeyRecord, Message, Profile, Proof, SenderStatus, Session };
