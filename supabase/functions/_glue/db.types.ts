@@ -17,6 +17,16 @@ export type Database = {
     Functions: {
       claim_username: { Args: { name: string }; Returns: string };
       health: { Args: never; Returns: string };
+      ignored_senders: {
+        Args: never;
+        Returns: Database["api"]["CompositeTypes"]["ignored_sender"][];
+        SetofOptions: {
+          from: "*";
+          to: "ignored_sender";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       inbox: {
         Args: never;
         Returns: Database["api"]["CompositeTypes"]["inbox_message"][];
@@ -81,6 +91,10 @@ export type Database = {
       sender_status: "new" | "accepted" | "ignored";
     };
     CompositeTypes: {
+      ignored_sender: {
+        username: string | null;
+        ignored_at: string | null;
+      };
       inbox_message: {
         id: string | null;
         sender: string | null;

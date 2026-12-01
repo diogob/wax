@@ -1,90 +1,18 @@
-// UI mock: every page and flow from docs/ui.md, backed by ./data.ts instead of Supabase.
+// UI mock: the pages from docs/ui.md not built in the real app yet, backed by ./data.ts.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { currentRoute, followRoute, go } from "../route.ts";
-import {
-  ago,
-  CopyBox,
-  FileBox as RealFileBox,
-  Handle as RealHandle,
-  NavBar,
-  Notice,
-  short,
-  UiContext,
-  type UiState,
-  useUi,
-} from "../ui.tsx";
-import {
-  acceptsMe,
-  currentKey,
-  fakeArmor,
-  me,
-  messages,
-  now,
-  type Profile,
-  profiles,
-  receive,
-  senderStatus,
-  senderStatusOf,
-  session,
-  signInAsAlice,
-  signOut,
-  SITE,
-  validity,
-} from "./data.ts";
-
-// ---------------------------------------------------------------------------
-// Layout
-// ---------------------------------------------------------------------------
-
-// The real Handle, given the user's current key so the seal takes its validity colour.
-function Handle({ username }: { username: string }) {
-  const fingerprint = currentKey(profiles.value[username])?.fingerprint;
-  return <RealHandle username={username} fingerprint={fingerprint} />;
-}
-
-// The real FileBox, plus a button that fills in an example file.
-function FileBox(
-  { example, ...props }: {
-    file: string;
-    example: string;
-    submit: string;
-    onSubmit: (text: string) => string | void;
-  },
-) {
-  return (
-    <RealFileBox
-      {...props}
-      extra={(choose) => (
-        <button
-          type="button"
-          class="mock"
-          onClick={() => choose({ name: props.file, text: example })}
-        >
-          Use example file (mock)
-        </button>
-      )}
-    />
-  );
-}
+import { Handle, NavBar, Notice, UiContext, type UiState, useUi } from "../ui.tsx";
+import { session, signInAsAlice, signOut, validity } from "./data.ts";
 
 // Signed-in links; signing in happens through the mock controls.
 function Nav() {
   const user = session.value;
-  const unread =
-    messages.value.filter((message) =>
-      message.to === user?.username && !message.read && senderStatusOf(message.from) !== "ignored"
-    ).length;
   return (
     <NavBar
-      dot={unread > 0}
-      links={user?.username && (
+      links={user && (
         <div class="links" id="nav-links">
-          <a href="#/inbox">Inbox{unread > 0 && ` (${unread})`}</a>
-          <a href="#/outbox">Outbox</a>
-          <a href="#/me">
-            <Handle username={user.username} />
-          </a>
+          <Handle username={user.username} />
           <a href="#/settings">Settings</a>
         </div>
       )}
@@ -93,158 +21,14 @@ function Nav() {
 }
 
 function MockControls() {
-  const canReceive = !!currentKey(me.value);
   return (
     <aside class="mock-controls">
       <strong>Mock controls</strong>
-      <button type="button" onClick={() => (signInAsAlice(), go("#/inbox"))}>
-        Sign in as @alice (set up)
-      </button>
-      <button
-        type="button"
-        disabled={!canReceive}
-        onClick={() => receive("mallory")}
-      >
-        Receive cold message from @mallory
-      </button>
-      <button
-        type="button"
-        disabled={!canReceive}
-        onClick={() => receive("bob")}
-      >
-        Receive message from @bob
+      <button type="button" onClick={() => (signInAsAlice(), go("#/settings"))}>
+        Sign in as @alice
       </button>
       <button type="button" onClick={() => location.reload()}>Reset</button>
     </aside>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Pages
-// ---------------------------------------------------------------------------
-
-function ProfileSummary({ profile, link }: { profile: Profile; link?: boolean }) {
-  const key = currentKey(profile);
-  const verified = profile.proofs.filter((proof) => !proof.stale);
-  return (
-    <div class="summary">
-      {link
-        ? (
-          <a href={`./#/u/${profile.username}`}>
-            <Handle username={profile.username} />
-          </a>
-        )
-        : (
-          <strong>
-            <Handle username={profile.username} />
-          </strong>
-        )}
-      <span>
-        {key ? `key published ${ago(key.published)}` : "no key"}
-        {" · "}
-        {verified.length > 0
-          ? verified.map((proof) => `GitHub @${proof.github} ✓`).join(", ")
-          : "no GitHub proof"}
-      </span>
-    </div>
-  );
-}
-
-// The profile, key and proof parts of #/me are in the real app (web/src/app.tsx); sending is
-// still here.
-function Me() {
-  const user = session.value;
-  if (!user?.username || !currentKey(me.value)) return <RequireSignIn />;
-  return (
-    <>
-      <h1>
-        <Handle username={user.username} />
-      </h1>
-      <h2>Send</h2>
-      <ul>
-        {Object.keys(profiles.value)
-          .filter((name) => name !== user.username)
-          .map((name) => (
-            <li>
-              <a href={`#/send/${name}`}>
-                Message <Handle username={name} />
-              </a>
-            </li>
-          ))}
-      </ul>
-    </>
-  );
-}
-
-// One page: download their key, run one command, drop the output file.
-function Send({ username }: { username: string }) {
-  const [sentAt] = useState(now);
-  const [id] = useState(() => crypto.randomUUID());
-  const recipient = profiles.value[username];
-  const recipientKey = currentKey(recipient);
-  const sender = session.value?.username;
-  const senderKey = currentKey(me.value);
-  if (!sender || !senderKey) return <RequireSignIn />;
-  if (!recipient || !recipientKey) return <p>@{username} has no published key.</p>;
-
-  const keyFile = `wax-key-${username}-${recipientKey.fingerprint}.asc`;
-  const file = `wax-message-to-${username}-${id.slice(0, 8)}.asc`;
-  const envelope = [
-    "Wax message v1",
-    `Origin: ${SITE}`,
-    `From: ${sender}`,
-    `To: ${username}`,
-    `Id: ${id}`,
-    `Sent: ${sentAt}`,
-  ].join("\n");
-  // -f encrypts to the key in the file without importing it; -r adds the sender for the outbox.
-  const command = [
-    `gpg --sign --encrypt --armor -f ${keyFile} -r ${senderKey.fingerprint} \\`,
-    `  | { printf '%s\\n\\n' '${envelope}'; cat; } \\`,
-    `  | gpg --clearsign --output ${file}`,
-  ].join("\n");
-
-  return (
-    <>
-      <h1>
-        Message <Handle username={username} />
-      </h1>
-      <ProfileSummary profile={recipient} />
-      <ol>
-        <li>
-          <DownloadLink file={keyFile} text={fakeArmor("PUBLIC KEY BLOCK", username)} />
-        </li>
-        <li>In the directory you saved it to, run this, type your message, then press Ctrl-D:</li>
-      </ol>
-      <CopyBox
-        text={command}
-        hint={`gpg asks for your passphrase twice, then writes ${file}.`}
-      />
-      <FileBox
-        file={file}
-        submit="Send"
-        example={`-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\n${envelope}\n\n${
-          fakeArmor("MESSAGE", id)
-        }\n${fakeArmor("SIGNATURE", id)}`}
-        onSubmit={() => {
-          const knocked = messages.value.some((message) =>
-            message.from === sender && message.to === username && !message.read
-          );
-          if (knocked && !acceptsMe.includes(username)) {
-            return `@${username} hasn't read your previous message yet. You can send another once they do.`;
-          }
-          messages.value = [{
-            id,
-            from: sender,
-            to: username,
-            sent: sentAt,
-            armored: fakeArmor("MESSAGE", id),
-            read: false,
-          }, ...messages.value];
-          go("#/outbox");
-        }}
-      />
-    </>
   );
 }
 
@@ -252,189 +36,12 @@ function RequireSignIn() {
   return <p>Use “Sign in as @alice” in the mock controls (sign-up is in the real app).</p>;
 }
 
-function Inbox() {
-  const username = session.value?.username;
-  if (!username || !currentKey(me.value)) return <RequireSignIn />;
-  const received = messages.value.filter((message) =>
-    message.to === username && senderStatusOf(message.from) !== "ignored"
-  );
-  return (
-    <>
-      <h1>Inbox</h1>
-      {received.length === 0 && <p>No messages.</p>}
-      <ul class="messages">
-        {received.map((message) => {
-          const sender = profiles.value[message.from]!;
-          if (senderStatusOf(message.from) === "accepted") {
-            return (
-              <li class={message.read ? "" : "unread"}>
-                <a href={`#/inbox/${message.id}`}>
-                  <Handle username={message.from} />
-                </a>
-                <span>{ago(message.sent)}</span>
-              </li>
-            );
-          }
-          return (
-            <li class="new-sender">
-              <p>
-                <strong>New sender</strong> · {ago(message.sent)}
-              </p>
-              <ProfileSummary profile={sender} link />
-              <div class="row">
-                <button
-                  type="button"
-                  onClick={() => {
-                    senderStatus.value = { ...senderStatus.value, [message.from]: "accepted" };
-                    go(`#/inbox/${message.id}`);
-                  }}
-                >
-                  Show message
-                </button>
-                <button
-                  type="button"
-                  class="secondary"
-                  onClick={() => {
-                    senderStatus.value = { ...senderStatus.value, [message.from]: "ignored" };
-                    markRead(message.id);
-                  }}
-                >
-                  Ignore
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
-function markRead(id: string) {
-  messages.value = messages.value.map((message) =>
-    message.id === id ? { ...message, read: true } : message
-  );
-}
-
-function DownloadLink({ file, text }: { file: string; text: string }) {
-  const [url] = useState(() => URL.createObjectURL(new Blob([`${text}\n`])));
-  return <a href={url} download={file}>Download {file}</a>;
-}
-
-function MessagePage({ id, box }: { id: string; box: "inbox" | "outbox" }) {
-  const message = messages.value.find((candidate) => candidate.id === id);
-  useEffect(() => {
-    if (box === "inbox" && message && !message.read) markRead(id);
-  }, [id]);
-  if (!message) return <p>No such message.</p>;
-  const other = box === "inbox" ? message.from : message.to;
-  if (box === "outbox") {
-    const file = `wax-sent-to-${other}-${id.slice(0, 8)}.asc`;
-    return (
-      <>
-        <p>
-          <a href="#/outbox">← Outbox</a>
-        </p>
-        <h1>
-          To <Handle username={other} />
-        </h1>
-        <p>Sent {ago(message.sent)}.</p>
-        <ol>
-          <li>
-            <DownloadLink file={file} text={message.armored} />
-          </li>
-          <li>Decrypt it, in the directory you saved it to:</li>
-        </ol>
-        <CopyBox
-          text={`gpg --decrypt ${file}`}
-          hint="Messages are encrypted to you too, so you can read what you sent."
-        />
-      </>
-    );
-  }
-
-  // The inner signature can only be checked with the sender's key in the keyring.
-  // Importing a key that is already there is harmless ("not changed").
-  const file = `wax-from-${other}-${id.slice(0, 8)}.asc`;
-  const senderKey = profiles.value[other]!.keys[0]!;
-  const keyFile = `wax-key-${other}-${senderKey.fingerprint}.asc`;
-  return (
-    <>
-      <p>
-        <a href="#/inbox">← Inbox</a>
-      </p>
-      <h1>
-        From <Handle username={other} />
-      </h1>
-      <p>
-        Sent {ago(message.sent)}, signed with key <code>{short(senderKey.fingerprint)}</code>.
-      </p>
-      <ol>
-        <li>
-          <DownloadLink file={file} text={message.armored} />
-        </li>
-        <li>
-          <DownloadLink file={keyFile} text={fakeArmor("PUBLIC KEY BLOCK", other)} />{" "}
-          (to check @{other}'s signature)
-        </li>
-        <li>In the directory you saved them to, import the key and decrypt:</li>
-      </ol>
-      <CopyBox
-        text={`gpg --import ${keyFile} && gpg --decrypt ${file}`}
-        hint={`Look for "Good signature" with fingerprint ${short(senderKey.fingerprint)}.`}
-      />
-    </>
-  );
-}
-
-function Outbox() {
-  const username = session.value?.username;
-  if (!username || !currentKey(me.value)) return <RequireSignIn />;
-  const sent = messages.value.filter((message) => message.from === username);
-  return (
-    <>
-      <h1>Outbox</h1>
-      {sent.length === 0 && <p>Nothing sent yet.</p>}
-      <ul class="messages">
-        {sent.map((message) => (
-          <li>
-            <a href={`#/outbox/${message.id}`}>
-              To <Handle username={message.to} />
-            </a>
-            <span>{ago(message.sent)}</span>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-// The key and sign-out parts are in the real app (web/src/app.tsx).
+// Everything but deleting the account is in the real app (web/src/app.tsx).
 function Settings() {
-  const username = session.value?.username;
-  if (!username) return <RequireSignIn />;
-  const ignored = Object.entries(senderStatus.value)
-    .filter(([, level]) => level === "ignored")
-    .map(([sender]) => sender);
+  if (!session.value) return <RequireSignIn />;
   return (
     <>
       <h1>Settings</h1>
-      <h2>Ignored senders</h2>
-      {ignored.length === 0 && <p>None.</p>}
-      <ul>
-        {ignored.map((sender) => (
-          <li>
-            <Handle username={sender} />{" "}
-            <button
-              type="button"
-              class="secondary"
-              onClick={() => (senderStatus.value = { ...senderStatus.value, [sender]: "new" })}
-            >
-              Un-ignore
-            </button>
-          </li>
-        ))}
-      </ul>
       <h2>Account</h2>
       <div class="row">
         <button type="button" class="danger" onClick={() => go("#/settings/delete")}>
@@ -459,50 +66,22 @@ function DeleteAccount() {
         Type your username to confirm
         <input value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
       </label>
-      <button
-        type="button"
-        class="danger"
-        disabled={typed !== username}
-        onClick={() => {
-          const { [username]: _removed, ...rest } = profiles.value;
-          profiles.value = rest;
-          signOut();
-        }}
-      >
+      <button type="button" class="danger" disabled={typed !== username} onClick={signOut}>
         Delete account
       </button>
     </>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Router
-// ---------------------------------------------------------------------------
-
 function Page() {
   const [, first, second] = useUi().route.value.slice(1).split("/");
-  switch (first) {
-    case "":
-    case undefined:
-      return (
-        <p>
-          Home, search and profiles are in the <a href="./">app</a>. Mock pages: #/me.
-        </p>
-      );
-    case "me":
-      return <Me />;
-    case "send":
-      return <Send username={second ?? ""} />;
-    case "inbox":
-      return second ? <MessagePage id={second} box="inbox" /> : <Inbox />;
-    case "outbox":
-      return second ? <MessagePage id={second} box="outbox" /> : <Outbox />;
-    case "settings":
-      if (second === "delete") return <DeleteAccount />;
-      return <Settings />;
-    default:
-      return <p>Not found.</p>;
-  }
+  if (first === "settings") return second === "delete" ? <DeleteAccount /> : <Settings />;
+  return (
+    <p>
+      Everything else is in the <a href="./">app</a>. Mock pages:{" "}
+      <a href="#/settings">#/settings</a>.
+    </p>
+  );
 }
 
 function MockApp() {

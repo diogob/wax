@@ -132,6 +132,17 @@ function clearsignCommand(statement: string, file: string, signers: string[] = [
   return `printf '%s\\n' '${statement}' \\\n  | gpg${users} --clearsign --output ${file}`;
 }
 
+// A file made in the browser, saved under `file` (the name the next command uses).
+function DownloadLink({ file, text }: { file: string; text: string }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const created = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    setUrl(created);
+    return () => URL.revokeObjectURL(created);
+  }, [text]);
+  return <a href={url} download={file}>Download {file}</a>;
+}
+
 function Notice({ children }: { children: ComponentChildren }) {
   return <p class="notice">{children}</p>;
 }
@@ -308,6 +319,7 @@ export {
   ago,
   clearsignCommand,
   CopyBox,
+  DownloadLink,
   ErrorNotice,
   FileBox,
   Handle,

@@ -140,3 +140,28 @@ describe("set_sender_status", () => {
     });
   });
 });
+
+describe("ignored_senders", () => {
+  describe("when the caller ignored a sender", () => {
+    it("lists them", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "ignored");
+
+      const result = await recipient.client.rpc("ignored_senders");
+
+      expect(result.data?.map((row) => row.username)).toEqual([sender.username]);
+    });
+  });
+
+  describe("when the caller un-ignored a sender", () => {
+    it("doesn't list them", async () => {
+      const [sender, recipient] = await Promise.all([correspondent(), correspondent()]);
+      await setSenderStatus(recipient, sender, "ignored");
+      await setSenderStatus(recipient, sender, "new");
+
+      const result = await recipient.client.rpc("ignored_senders");
+
+      expect(result.data).toEqual([]);
+    });
+  });
+});

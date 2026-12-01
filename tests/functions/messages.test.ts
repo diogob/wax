@@ -4,6 +4,7 @@ import { serviceClient } from "../../supabase/functions/_glue/db.ts";
 import {
   keyFileName,
   messageCommand,
+  messageFileName,
   notifyRecipient,
   readCorrespondents,
   type SendEmail,
@@ -53,12 +54,12 @@ type Pair = Awaited<ReturnType<typeof correspondents>>;
 // The sender runs the command next to the recipient's downloaded key file and types `text`.
 function sendWithCommand({ sender, recipient, looked }: Pair, text: string, siteOrigin = origin) {
   const id = crypto.randomUUID();
-  return runUserCommand(sender.key, messageCommand(looked, siteOrigin, new Date(), id), {
+  return runUserCommand(sender.key, messageCommand(looked, siteOrigin, id), {
     files: {
       [keyFileName(recipient.username, recipient.key.fingerprint)]: recipient.key.publicKey,
     },
     typed: text,
-    output: `wax-to-${recipient.username}-${id}.asc`,
+    output: messageFileName(recipient.username, id),
   });
 }
 

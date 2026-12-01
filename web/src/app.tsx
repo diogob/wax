@@ -5,6 +5,7 @@ import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Database } from "../../supabase/functions/_glue/db.types.ts";
 import { callFunction, type Failure, fromRpc, type Result } from "./call.ts";
+import { innerMessage } from "./message.ts";
 import { currentRoute, followRoute, go } from "./route.ts";
 import {
   type Account,
@@ -24,6 +25,7 @@ import {
   ago,
   clearsignCommand,
   CopyBox,
+  DownloadLink,
   ErrorNotice,
   FileBox,
   Handle,
@@ -105,6 +107,55 @@ function keyUrl(api: Api, fingerprint: string): string {
   return api.storage.from("keys").getPublicUrl(`${fingerprint}.asc`).data.publicUrl;
 }
 
+async function loadKeyFile(api: Api, fingerprint: string): Promise<Result<string>> {
+  try {
+    const response = await fetch(keyUrl(api, fingerprint));
+    if (response.ok) return { data: await response.text() };
+    return { failure: { code: "unavailable", message: "Couldn't load the key file." } };
+  } catch {
+    return { failure: { code: "network", message: "Couldn't reach Wax. Check your connection." } };
+  }
+}
+
+// Same name as the Edge Functions use (supabase/functions/_domain/messages.ts keyFileName).
+function keyFileName(username: string, fingerprint: string): string {
+  return `wax-key-${username}-${fingerprint}.asc`;
+}
+
+// A user's key file under the name the message commands expect.
+function KeyFileLink({ api, username, fingerprint }: {
+  api: Api;
+  username: string;
+  fingerprint: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(() => loadKeyFile(api, fingerprint), setText);
+  }, [fingerprint]);
+  if (error) return error;
+  if (text === null) return <span>Loading key file…</span>;
+  return <DownloadLink file={keyFileName(username, fingerprint)} text={text} />;
+}
+
+// "key published … · GitHub @x ✓": what search results and new senders show.
+function summary(publishedAt: string | null | undefined, github: string[]): string {
+  const key = publishedAt ? `key published ${ago(publishedAt)}` : "no key";
+  const proofs = github.length
+    ? github.map((account) => `GitHub @${account} ✓`).join(", ")
+    : "no GitHub proof";
+  return `${key} · ${proofs}`;
+}
+
+// Sending and receiving need the signed-in user's current key.
+function NeedsKey() {
+  return (
+    <p>
+      <a href="#/me">Publish a key</a> to send and receive messages.
+    </p>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Pages
 // ---------------------------------------------------------------------------
@@ -155,13 +206,7 @@ function Home({ api }: { api: Api }) {
               <a href={`#/u/${result.username}`}>
                 <Handle username={result.username!} fingerprint={result.fingerprint} />
               </a>
-              <span>
-                {result.published_at ? `key published ${ago(result.published_at)}` : "no key"}
-                {" · "}
-                {result.github?.length
-                  ? result.github.map((github) => `GitHub @${github} ✓`).join(", ")
-                  : "no GitHub proof"}
-              </span>
+              <span>{summary(result.published_at, result.github ?? [])}</span>
             </div>
           </li>
         ))}
@@ -262,9 +307,11 @@ function ProfilePage({ api, name }: { api: Api; name: string }) {
 
 // `own`: the signed-in user's profile on #/me, where they add and remove proofs.
 function ProfileView({ api, profile, own }: { api: Api; profile: Profile; own?: boolean }) {
-  const { username } = useSession();
+  const { username, profile: mine } = useSession();
   const keys = profile.keys ?? [];
   const key = currentKey(keys);
+  const canSend = key && username.value && profile.username !== username.value &&
+    currentKey(mine.value?.keys);
   return (
     <>
       <h1>
@@ -283,6 +330,13 @@ function ProfileView({ api, profile, own }: { api: Api; profile: Profile; own?: 
           </>
         )
         : <p>{keys.length > 0 ? "Key revoked; no current key." : "No published key."}</p>}
+      {canSend && (
+        <div class="row">
+          <button type="button" onClick={() => go(`#/send/${profile.username}`)}>
+            Send message
+          </button>
+        </div>
+      )}
       {profile.username === username.value && (
         <p>
           <a href="#/settings">Manage your keys</a>
@@ -571,6 +625,314 @@ function PublishKey(
   );
 }
 
+type MessageTemplate = { command: string; file: string };
+
+// One page: download their key, run one command, drop the output file (docs/ui.md "Send").
+function Send({ api, name }: { api: Api; name: string }) {
+  const { profile, username } = useSession();
+  const [recipient, setRecipient] = useState<Profile | null>(null);
+  const [template, setTemplate] = useState<MessageTemplate | null>(null);
+  const load = useCall();
+  const send = useCall();
+  useEffect(() => {
+    load.run(async () => fromRpc(await api.rpc("profile", { username: name })), setRecipient);
+    load.run(
+      () => callFunction<MessageTemplate>(api, "message-template", { to: name }),
+      setTemplate,
+    );
+  }, [name]);
+  if (!profile.value?.keys) return <p>Loading…</p>;
+  if (!currentKey(profile.value.keys)) return <NeedsKey />;
+  if (name === username.value) return <p>You can't message yourself.</p>;
+  if (load.error) return load.error;
+  if (!recipient || !template) return <p>Loading…</p>;
+  const key = currentKey(recipient.keys);
+  if (!key) return <p>@{name} has no published key.</p>;
+  const github = (recipient.proofs ?? []).filter((proof) => !proof.stale).map((proof) =>
+    proof.github!
+  );
+  return (
+    <>
+      <h1>
+        Message <Handle username={name} fingerprint={key.fingerprint} />
+      </h1>
+      <p class="meta">{summary(key.published_at, github)}</p>
+      <ol>
+        <li>
+          <KeyFileLink api={api} username={name} fingerprint={key.fingerprint!} />
+        </li>
+        <li>
+          In the directory you saved it to, run this, type your message, then press Ctrl-D:
+          <CopyBox
+            text={template.command}
+            hint={`gpg asks for your passphrase, then writes ${template.file}. The command works for 10 minutes; reload the page for a new one.`}
+          />
+        </li>
+        <li>
+          Send it:
+          {send.error}
+          <FileBox
+            file={template.file}
+            submit="Send"
+            busy={send.busy}
+            onSubmit={(signed) => {
+              send.run(
+                () => callFunction(api, "send-message", { signed }),
+                () => go("#/outbox"),
+              );
+            }}
+          />
+        </li>
+      </ol>
+      <p class="hint">
+        If @{name}{" "}
+        hasn't accepted you yet, they see your profile first, and you can't send another message
+        until they've looked at this one.
+      </p>
+    </>
+  );
+}
+
+type InboxMessage = Database["api"]["CompositeTypes"]["inbox_message"];
+
+function Inbox({ api }: { api: Api }) {
+  const { profile } = useSession();
+  const [messages, setMessages] = useState<InboxMessage[] | null>(null);
+  const { busy, run, error } = useCall();
+  const reload = () => run(async () => fromRpc(await api.rpc("inbox")), setMessages);
+  useEffect(() => {
+    reload();
+  }, []);
+  if (!profile.value?.keys) return <p>Loading…</p>;
+  if (!currentKey(profile.value.keys)) return <NeedsKey />;
+  const setStatus = (sender: string, status: "accepted" | "ignored", then: () => void) =>
+    run(
+      async () => fromRpc(await api.rpc("set_sender_status", { username: sender, status })),
+      then,
+    );
+  return (
+    <>
+      <h1>Inbox</h1>
+      {error}
+      {messages?.length === 0 && <p>No messages.</p>}
+      <ul class="messages">
+        {messages?.map((message) => {
+          const sender = message.sender!;
+          if (message.status === "accepted") {
+            return (
+              <li key={message.id}>
+                <a href={`#/inbox/${message.id}`}>
+                  <Handle username={sender} fingerprint={message.sender_fingerprint} />
+                </a>
+                <span>{ago(message.sent_at!)}</span>
+              </li>
+            );
+          }
+          return (
+            <li key={message.id} class="new-sender">
+              <p>
+                <strong>New sender</strong> · {ago(message.sent_at!)}
+              </p>
+              <SenderSummary api={api} username={sender} />
+              <div class="row">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setStatus(sender, "accepted", () => go(`#/inbox/${message.id}`))}
+                >
+                  Show message
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy}
+                  onClick={() => setStatus(sender, "ignored", reload)}
+                >
+                  Ignore
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+// A new sender, judged by their profile: key age and GitHub proofs.
+function SenderSummary({ api, username }: { api: Api; username: string }) {
+  const [loaded, setLoaded] = useState<Profile | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(async () => fromRpc(await api.rpc("profile", { username })), setLoaded);
+  }, [username]);
+  if (error) return error;
+  const key = currentKey(loaded?.keys);
+  const github = (loaded?.proofs ?? []).filter((proof) => !proof.stale).map((proof) =>
+    proof.github!
+  );
+  return (
+    <div class="summary">
+      <a href={`#/u/${username}`}>
+        <Handle username={username} fingerprint={key?.fingerprint} />
+      </a>
+      {loaded && <span>{summary(key?.published_at, github)}</span>}
+    </div>
+  );
+}
+
+type Message = Database["api"]["CompositeTypes"]["message"];
+
+// A received (`inbox`) or sent (`outbox`) message: download it and decrypt it with gpg.
+function MessagePage({ api, id, box }: { api: Api; id: string; box: "inbox" | "outbox" }) {
+  const [message, setMessage] = useState<Message | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(async () => fromRpc(await api.rpc("message", { id })), setMessage);
+  }, [id]);
+  const back = (
+    <p>
+      <a href={`#/${box}`}>← {box === "inbox" ? "Inbox" : "Outbox"}</a>
+    </p>
+  );
+  if (error) return <>{back}{error}</>;
+  if (!message) return <p>Loading…</p>;
+  const encrypted = innerMessage(message.signed!) ?? "";
+  if (box === "outbox") {
+    const file = `wax-sent-to-${message.recipient}-${id}.asc`;
+    return (
+      <>
+        {back}
+        <h1>
+          To <Handle username={message.recipient!} fingerprint={message.recipient_fingerprint} />
+        </h1>
+        <p>Sent {ago(message.sent_at!)}.</p>
+        <ol>
+          <li>
+            <DownloadLink file={file} text={encrypted} />
+          </li>
+          <li>
+            Decrypt it, in the directory you saved it to:
+            <CopyBox
+              text={`gpg --decrypt ${file}`}
+              hint="Messages are encrypted to you too, so you can read what you sent."
+            />
+          </li>
+        </ol>
+      </>
+    );
+  }
+  const sender = message.sender!;
+  const fingerprint = message.sender_fingerprint!;
+  const file = `wax-from-${sender}-${id}.asc`;
+  const keyFile = keyFileName(sender, fingerprint);
+  // The inner signature can only be checked with the sender's key in the keyring; importing a
+  // key that is already there is harmless.
+  return (
+    <>
+      {back}
+      <h1>
+        From <Handle username={sender} fingerprint={fingerprint} />
+      </h1>
+      <p>
+        Sent {ago(message.sent_at!)}, signed with key <code>{short(fingerprint)}</code>.
+      </p>
+      <ol>
+        <li>
+          <DownloadLink file={file} text={encrypted} />
+        </li>
+        <li>
+          <KeyFileLink api={api} username={sender} fingerprint={fingerprint} />{" "}
+          (to check @{sender}'s signature)
+        </li>
+        <li>
+          In the directory you saved them to, import the key and decrypt:
+          <CopyBox
+            text={`gpg --import ${keyFile} && gpg --decrypt ${file}`}
+            hint={`Look for "Good signature" with fingerprint ${short(fingerprint)}.`}
+          />
+        </li>
+      </ol>
+    </>
+  );
+}
+
+type OutboxMessage = Database["api"]["CompositeTypes"]["outbox_message"];
+
+function Outbox({ api }: { api: Api }) {
+  const { profile } = useSession();
+  const [messages, setMessages] = useState<OutboxMessage[] | null>(null);
+  const { run, error } = useCall();
+  useEffect(() => {
+    run(async () => fromRpc(await api.rpc("outbox")), setMessages);
+  }, []);
+  if (!profile.value?.keys) return <p>Loading…</p>;
+  // Sent messages stay readable after a revoke, with the old key.
+  return (
+    <>
+      <h1>Outbox</h1>
+      {!currentKey(profile.value.keys) && <NeedsKey />}
+      {error}
+      {messages?.length === 0 && <p>Nothing sent yet.</p>}
+      <ul class="messages">
+        {messages?.map((message) => (
+          <li key={message.id}>
+            <a href={`#/outbox/${message.id}`}>
+              To{" "}
+              <Handle username={message.recipient!} fingerprint={message.recipient_fingerprint} />
+            </a>
+            <span>{ago(message.sent_at!)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+type IgnoredSender = Database["api"]["CompositeTypes"]["ignored_sender"];
+
+// Un-ignore sets the sender back to `new`: their next message knocks again.
+function IgnoredSenders({ api }: { api: Api }) {
+  const [senders, setSenders] = useState<IgnoredSender[] | null>(null);
+  const { busy, run, error } = useCall();
+  const reload = () => run(async () => fromRpc(await api.rpc("ignored_senders")), setSenders);
+  useEffect(() => {
+    reload();
+  }, []);
+  return (
+    <>
+      <h2>Ignored senders</h2>
+      {error}
+      {senders?.length === 0 && <p>None.</p>}
+      <ul>
+        {senders?.map((sender) => (
+          <li key={sender.username}>
+            <Handle username={sender.username!} /> ignored {ago(sender.ignored_at!)}{" "}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  async () =>
+                    fromRpc(
+                      await api.rpc("set_sender_status", {
+                        username: sender.username!,
+                        status: "new",
+                      }),
+                    ),
+                  reload,
+                )}
+            >
+              Un-ignore
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function Settings({ api }: { api: Api }) {
   const { account, profile } = useSession();
   const keys = profile.value?.keys;
@@ -603,6 +965,7 @@ function Settings({ api }: { api: Api }) {
           </button>
         )}
       </div>
+      <IgnoredSenders api={api} />
       <SealColours />
       <h2>Account</h2>
       <p>{account.value?.email}</p>
@@ -749,6 +1112,12 @@ function Nav() {
               )
               : "Finish sign-up"}
           </a>
+          {currentKey(profile.value?.keys) && (
+            <>
+              <a href="#/inbox">Inbox</a>
+              <a href="#/outbox">Outbox</a>
+            </>
+          )}
           <a href="#/settings">Settings</a>
         </div>
       )}
@@ -778,6 +1147,13 @@ function Page({ api }: { api: Api }) {
   }
   if (first === "me" && !second) return <Me api={api} />;
   if (first === "me" && second === "github") return <GithubProof api={api} />;
+  if (first === "send" && second) return <Send api={api} name={second} />;
+  if (first === "inbox") {
+    return second ? <MessagePage api={api} id={second} box="inbox" /> : <Inbox api={api} />;
+  }
+  if (first === "outbox") {
+    return second ? <MessagePage api={api} id={second} box="outbox" /> : <Outbox api={api} />;
+  }
   if (first === "settings" && !second) return <Settings api={api} />;
   if (first === "settings" && second === "replace") return <ReplaceKey api={api} />;
   if (first === "settings" && second === "revoke") return <RevokeKey api={api} />;

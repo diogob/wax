@@ -58,6 +58,11 @@ function keyFileName(username: string, fingerprint: string): string {
   return `wax-key-${username}-${fingerprint}.asc`;
 }
 
+/** The file messageCommand writes, which the sender uploads. */
+function messageFileName(recipient: string, id: string): string {
+  return `wax-to-${recipient}-${id}.asc`;
+}
+
 /**
  * The shell command that writes the envelope (docs/ui.md "Send"): run it next to the
  * recipient's downloaded key file, type the message, end with Ctrl-D, then upload the output.
@@ -65,8 +70,8 @@ function keyFileName(username: string, fingerprint: string): string {
 function messageCommand(
   correspondents: Correspondents,
   origin: string,
+  id: string,
   now = new Date(),
-  id: string = crypto.randomUUID(),
 ): string {
   const { sender, sender_fingerprint, recipient, recipient_fingerprint } = correspondents;
   const header = buildMessageHeader({
@@ -79,7 +84,7 @@ function messageCommand(
   return [
     `{ printf '%s\\n\\n' '${header}'; gpg --sign --encrypt --armor -u ${sender_fingerprint}`,
     ` -r ${sender_fingerprint} -f ${keyFileName(recipient, recipient_fingerprint)}; }`,
-    ` | gpg --clearsign -u ${sender_fingerprint} > wax-to-${recipient}-${id}.asc`,
+    ` | gpg --clearsign -u ${sender_fingerprint} > ${messageFileName(recipient, id)}`,
   ].join("");
 }
 
@@ -161,6 +166,7 @@ async function notifyRecipient(
 export {
   keyFileName,
   messageCommand,
+  messageFileName,
   notifyRecipient,
   readCorrespondents,
   storeMessage,

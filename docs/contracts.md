@@ -11,22 +11,22 @@ How the browser talks to Supabase, per flow. Statement formats: `docs/statements
 
 ## Flows
 
-| Flow                  | Browser calls                                                       | Server side                                                    |
-| --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Who am I              | `api.my_username()`                                                 | —                                                              |
-| Choose username       | `api.claim_username(name)`                                          | —                                                              |
-| Get a key challenge   | `key-challenge` `{publicKey}` → `{challenge, fingerprint, userIds}` | `service.create_key_challenge` (stores nonce, 10 min)          |
-| Publish a key         | `publish-key` `{publicKey, signed}`                                 | `service.publish_key` (uses the nonce, supersedes the old key) |
-| Get GitHub proof text | `proof-statement` `{github}` → `{statement}`                        | reads the caller's current key                                 |
-| Add GitHub proof      | `verify-proof` `{gistUrl}`                                          | fetches the gist; `service.add_github_proof`                   |
-| Remove a proof        | `api.remove_github_proof(id)`                                       | —                                                              |
-| Get message command   | `message-template` `{to}` → `{command}` (`Id`, `Sent` filled in)    | reads both current keys                                        |
-| Send a message        | `send-message` `{signed}`                                           | `service.store_message`, notification email                    |
-| Revoke a key          | `revoke-key` `{fingerprint, revocation}`                            | `service.own_key`, `service.revoke_key` (first one is kept)    |
-| View a profile        | `api.profile(username)`                                             | —                                                              |
-| Search                | `api.search(query)`                                                 | —                                                              |
-| Inbox / outbox        | `api.inbox()`, `api.outbox()`, `api.message(id)`                    | —                                                              |
-| Set a sender's status | `api.set_sender_status(username, status)`                           | —                                                              |
+| Flow                  | Browser calls                                                          | Server side                                                    |
+| --------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Who am I              | `api.my_username()`                                                    | —                                                              |
+| Choose username       | `api.claim_username(name)`                                             | —                                                              |
+| Get a key challenge   | `key-challenge` `{publicKey}` → `{challenge, fingerprint, userIds}`    | `service.create_key_challenge` (stores nonce, 10 min)          |
+| Publish a key         | `publish-key` `{publicKey, signed}`                                    | `service.publish_key` (uses the nonce, supersedes the old key) |
+| Get GitHub proof text | `proof-statement` `{github}` → `{statement}`                           | reads the caller's current key                                 |
+| Add GitHub proof      | `verify-proof` `{gistUrl}`                                             | fetches the gist; `service.add_github_proof`                   |
+| Remove a proof        | `api.remove_github_proof(id)`                                          | —                                                              |
+| Get message command   | `message-template` `{to}` → `{command, file}` (`Id`, `Sent` filled in) | reads both current keys                                        |
+| Send a message        | `send-message` `{signed}`                                              | `service.store_message`, notification email                    |
+| Revoke a key          | `revoke-key` `{fingerprint, revocation}`                               | `service.own_key`, `service.revoke_key` (first one is kept)    |
+| View a profile        | `api.profile(username)`                                                | —                                                              |
+| Search                | `api.search(query)`                                                    | —                                                              |
+| Inbox / outbox        | `api.inbox()`, `api.outbox()`, `api.message(id)`                       | —                                                              |
+| Set a sender's status | `api.set_sender_status(username, status)`                              | —                                                              |
 
 Error codes per call are added as each flow is implemented.
 
