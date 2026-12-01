@@ -22,6 +22,7 @@ import {
   createSession,
   currentKey,
   followAuth,
+  followInbox,
   SessionContext,
   switchAccount,
   useSession,
@@ -107,6 +108,14 @@ function App({ api }: { api: Api }) {
   const [session] = useState(() => createSession(api));
   useEffect(() => followRoute((route) => (ui.route.value = route)), []);
   useEffect(() => followAuth(api, (next) => switchAccount(api, session, next)), []);
+  const userId = session.account.value?.userId;
+  useEffect(() => {
+    if (!userId) return;
+    return followInbox(api, userId, () => {
+      session.reloadUnread();
+      session.inboxVersion.value++;
+    });
+  }, [userId]);
   return (
     <UiContext.Provider value={ui}>
       <SessionContext.Provider value={session}>

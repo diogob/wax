@@ -209,6 +209,12 @@ validity (which colour the seals, docs/ui.md); its levels avoid gpg's words on p
 - Read: a message is read once its recipient opens it (`api.mark_read`, a `message_reads` row), or
   once they change the sender's status after it arrived. `api.inbox()` marks unread rows; the nav
   shows `api.unread_count()`.
+- Live inbox: when a user's inbox changes (a message arrives, unless from an ignored sender; a
+  message is read; a sender status changes), the database broadcasts an empty `changed` event on the
+  private Realtime channel `inbox:<user id>` (`realtime.send`, from triggers). A policy on
+  `realtime.messages` lets only that user subscribe; no table is exposed and no data is sent. The
+  client then reloads the unread count, and the inbox if it is open. Hosted projects must turn off
+  public access to channels in the Realtime settings, or the policy is not enforced.
 - New-message email: sent for `new` (the knock) and `accepted` senders, never for `ignored`.
 - Out of scope: a `known` status, introductions (later, as an explicit action by the introducer),
   signed vouching (`gpg --sign-key`).

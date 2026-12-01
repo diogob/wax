@@ -10,7 +10,8 @@ import { useEffect, useState } from "preact/hooks";
 type InboxMessage = Database["api"]["CompositeTypes"]["inbox_message"];
 
 function Inbox({ api }: { api: Api }) {
-  const { profile, reloadUnread } = useSession();
+  const { profile, reloadUnread, inboxVersion } = useSession();
+  const version = inboxVersion.value;
   const [messages, setMessages] = useState<InboxMessage[] | null>(null);
   const { busy, run, error } = useCall();
   const reload = () =>
@@ -20,7 +21,7 @@ function Inbox({ api }: { api: Api }) {
     });
   useEffect(() => {
     reload();
-  }, []);
+  }, [version]);
   if (!profile.value?.keys) return <p>Loading…</p>;
   if (!currentKey(profile.value.keys)) return <NeedsKey />;
   const setStatus = (sender: string, status: "accepted" | "ignored", then: () => void) =>

@@ -76,6 +76,8 @@ type Session = {
   profile: Signal<Profile | undefined>;
   // Unread inbox messages (the nav shows them); undefined until loaded.
   unread: Signal<number | undefined>;
+  // Bumped whenever the inbox changes elsewhere (Realtime); the Inbox page reloads on it.
+  inboxVersion: Signal<number>;
   // Reloads the signed-in user's profile (after publishing or revoking a key).
   reloadProfile: () => Promise<void>;
   // Reloads the unread count (after opening a message or changing a sender's status).
@@ -95,6 +97,7 @@ function createSession(api: Api): Session {
   const username = signal<string | null | undefined>(undefined);
   const profile = signal<Profile | undefined>(undefined);
   const unread = signal<number | undefined>(undefined);
+  const inboxVersion = signal(0);
   const reloadProfile = async () => {
     if (!username.peek()) return;
     const result = await loadProfile(api, username.peek()!);
@@ -107,10 +110,29 @@ function createSession(api: Api): Session {
     if (result.failure) return console.error(result.failure);
     unread.value = result.data;
   };
-  return { account, username, profile, unread, reloadProfile, reloadUnread };
+  return { account, username, profile, unread, inboxVersion, reloadProfile, reloadUnread };
 }
 
 // A new account (or signing out): forget the previous user's data, then load the new one's.
+/**
+ * Calls `onChange` whenever the user's inbox changes: a message arrives, or one is read or a
+ * sender's status changes (also in another tab). The private channel `inbox:<user id>` carries
+ * no data (docs/contracts.md "## Sender status"). Returns the unsubscribe.
+ */
+function followInbox(api: Api, userId: string, onChange: () => void): () => void {
+  const channel = api.channel(`inbox:${userId}`, { config: { private: true } })
+    .on("broadcast", { event: "changed" }, onChange);
+  // The channel authorizes with the user's token; set it before subscribing.
+  api.realtime.setAuth().then(() =>
+    channel.subscribe((status, err) => {
+      if (status === "CHANNEL_ERROR") console.error(err);
+    })
+  );
+  return () => {
+    api.removeChannel(channel);
+  };
+}
+
 async function switchAccount(api: Api, session: Session, next: Account | null) {
   session.account.value = next;
   session.username.value = next ? undefined : null;
@@ -127,6 +149,7 @@ export {
   createSession,
   currentKey,
   followAuth,
+  followInbox,
   loadProfile,
   loadUsername,
   SessionContext,
