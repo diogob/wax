@@ -17,7 +17,37 @@ export type Database = {
     Functions: {
       claim_username: { Args: { name: string }; Returns: string };
       health: { Args: never; Returns: string };
+      inbox: {
+        Args: never;
+        Returns: Database["api"]["CompositeTypes"]["inbox_message"][];
+        SetofOptions: {
+          from: "*";
+          to: "inbox_message";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      message: {
+        Args: { id: string };
+        Returns: Database["api"]["CompositeTypes"]["message"];
+        SetofOptions: {
+          from: "*";
+          to: "message";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       my_username: { Args: never; Returns: string };
+      outbox: {
+        Args: never;
+        Returns: Database["api"]["CompositeTypes"]["outbox_message"][];
+        SetofOptions: {
+          from: "*";
+          to: "outbox_message";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       profile: {
         Args: { username: string };
         Returns: Database["api"]["CompositeTypes"]["profile"];
@@ -39,11 +69,40 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      set_sender_status: {
+        Args: {
+          status: Database["api"]["Enums"]["sender_status"];
+          username: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
-      [_ in never]: never;
+      sender_status: "new" | "accepted" | "ignored";
     };
     CompositeTypes: {
+      inbox_message: {
+        id: string | null;
+        sender: string | null;
+        sender_fingerprint: string | null;
+        sent_at: string | null;
+        status: Database["api"]["Enums"]["sender_status"] | null;
+      };
+      message: {
+        id: string | null;
+        sender: string | null;
+        sender_fingerprint: string | null;
+        recipient: string | null;
+        recipient_fingerprint: string | null;
+        sent_at: string | null;
+        signed: string | null;
+      };
+      outbox_message: {
+        id: string | null;
+        recipient: string | null;
+        recipient_fingerprint: string | null;
+        sent_at: string | null;
+      };
       profile: {
         username: string | null;
         keys: Database["api"]["CompositeTypes"]["profile_key"][] | null;
@@ -89,6 +148,17 @@ export type Database = {
         };
         Returns: string;
       };
+      correspondents: {
+        Args: { recipient: string; sender_id: string };
+        Returns: {
+          recipient: string;
+          recipient_fingerprint: string;
+          recipient_public_key: string;
+          sender: string;
+          sender_fingerprint: string;
+          sender_public_key: string;
+        }[];
+      };
       create_key_challenge: {
         Args: { fingerprint: string; user_id: string };
         Returns: {
@@ -106,6 +176,7 @@ export type Database = {
           replaced_public_key: string;
         }[];
       };
+      message_notified: { Args: { id: string }; Returns: undefined };
       own_key: {
         Args: { fingerprint: string; user_id: string };
         Returns: {
@@ -134,6 +205,22 @@ export type Database = {
           fingerprint: string;
           public_key: string;
           username: string;
+        }[];
+      };
+      store_message: {
+        Args: {
+          id: string;
+          recipient: string;
+          recipient_fingerprint: string;
+          sender_fingerprint: string;
+          sender_id: string;
+          sent: string;
+          signed: string;
+          username: string;
+        };
+        Returns: {
+          email: string;
+          notify: boolean;
         }[];
       };
     };
@@ -262,7 +349,9 @@ export type CompositeTypes<
 
 export const Constants = {
   api: {
-    Enums: {},
+    Enums: {
+      sender_status: ["new", "accepted", "ignored"],
+    },
   },
   service: {
     Enums: {},

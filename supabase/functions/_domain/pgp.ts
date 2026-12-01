@@ -104,6 +104,16 @@ async function revokeKey(armoredKey: string, revocation: string): Promise<Revoke
   return { fingerprint: fingerprint(revoked), armored: revoked.armor(), [checked]: true };
 }
 
+// The text of a clearsigned paste, NOT verified: only for finding out whose key to verify it
+// with (then call verifyClearsigned).
+async function readClearsignedText(armored: string): Promise<string> {
+  try {
+    return (await openpgp.readCleartextMessage({ cleartextMessage: armored })).getText();
+  } catch {
+    throw new WaxError("bad_request", "not a clearsigned message (use gpg --clearsign)");
+  }
+}
+
 // Verifies a clearsigned paste and returns the signed text (and only that). It must carry
 // exactly one valid signature by each of `armoredKeys` and nothing else.
 async function verifyClearsigned(armored: string, armoredKeys: string[]): Promise<string> {
@@ -136,5 +146,29 @@ async function verifyClearsigned(armored: string, armoredKeys: string[]): Promis
   return data;
 }
 
-export { readKeyToPublish, revokeKey, verifyClearsigned };
+// Checks, without decrypting, that an armored PGP MESSAGE is encrypted to each of `armoredKeys`
+// (one of each key's IDs among the message's recipient key IDs). Hidden recipients (gpg -R,
+// --throw-keyids) can't be checked, so they fail.
+async function checkEncryptedTo(armoredMessage: string, armoredKeys: string[]): Promise<void> {
+  const keys = await Promise.all(armoredKeys.map(readPublicKey));
+  let message: openpgp.Message<openpgp.MaybeStream<Uint8Array>>;
+  try {
+    message = await openpgp.readMessage({ armoredMessage });
+  } catch {
+    throw new WaxError("bad_request", "not an armored PGP MESSAGE");
+  }
+  const recipients = message.getEncryptionKeyIDs();
+  if (recipients.length === 0) throw new WaxError("bad_request", "the message is not encrypted");
+  const missing = keys.filter((key) =>
+    !key.getKeyIDs().some((keyID) => recipients.some((recipient) => recipient.equals(keyID)))
+  );
+  if (missing.length > 0) {
+    throw new WaxError(
+      "bad_request",
+      `the message is not encrypted to key ${missing.map(fingerprint).join(", ")}`,
+    );
+  }
+}
+
+export { checkEncryptedTo, readClearsignedText, readKeyToPublish, revokeKey, verifyClearsigned };
 export type { PublishableKey, RevokedKey };

@@ -132,8 +132,13 @@ function parseGithubProof(text: string): GithubProof {
 const ARMORED_MESSAGE =
   /^-----BEGIN PGP MESSAGE-----\n(?:(?!-----)[\s\S])*\n-----END PGP MESSAGE-----$/;
 
+// The envelope's header, which message-template's command prints before the encrypted body.
+function buildMessageHeader(m: Omit<MessageEnvelope, "body">): string {
+  return buildHeader(MESSAGE, messageFields, m);
+}
+
 function buildMessage(m: MessageEnvelope): string {
-  const header = buildHeader(MESSAGE, messageFields, m);
+  const header = buildMessageHeader(m);
   if (!ARMORED_MESSAGE.test(m.body)) {
     throw new WaxError("bad_request", "body must be one armored PGP MESSAGE");
   }
@@ -156,6 +161,7 @@ export {
   buildGithubProof,
   buildKeyChallenge,
   buildMessage,
+  buildMessageHeader,
   parseGithubProof,
   parseKeyChallenge,
   parseMessage,

@@ -8,9 +8,12 @@ import { createTestUser } from "./clients.ts";
 import { as, uniqueUsername } from "./db.ts";
 import type { GpgKey } from "./gpg.ts";
 
-async function publishGpgKey(gpgKey: GpgKey): Promise<{ userId: string; ownKey: OwnKey }> {
+async function publishGpgKey(
+  gpgKey: GpgKey,
+): Promise<{ userId: string; username: string; email: string; ownKey: OwnKey }> {
   const user = await createTestUser();
-  await user.client.rpc("claim_username", { name: uniqueUsername() });
+  const username = uniqueUsername();
+  await user.client.rpc("claim_username", { name: username });
   const service = serviceClient();
   const key = await readKeyToPublish(gpgKey.publicKey);
 
@@ -28,7 +31,12 @@ async function publishGpgKey(gpgKey: GpgKey): Promise<{ userId: string; ownKey: 
     expires: challenge!.expires_at,
   });
 
-  return { userId: user.id, ownKey: await readOwnKey(service, user.id, key.fingerprint) };
+  return {
+    userId: user.id,
+    username,
+    email: user.email,
+    ownKey: await readOwnKey(service, user.id, key.fingerprint),
+  };
 }
 
 // Any text stands in for the armored key.
@@ -98,14 +106,56 @@ function addProof(
   });
 }
 
+// A user with a username and a published (placeholder) key, ready to send and receive.
+async function correspondent() {
+  const user = await userWithName();
+  return { ...user, fingerprint: await publishFirstKey(user) };
+}
+
+type Correspondent = Awaited<ReturnType<typeof correspondent>>;
+
+// A message as send-message stores it after checking the envelope; any text stands in for it.
+function storeMessage(
+  sender: Correspondent,
+  recipient: Correspondent,
+  options: { id?: string; sent?: Date; signed?: string } = {},
+) {
+  const { id = crypto.randomUUID(), sent = new Date() } = options;
+  const signed = options.signed ?? `signed ${id}`;
+  return as({ role: "service_role" }, async (tx) => {
+    const [row] = await tx`
+      select * from service.store_message(
+        ${sender.id}, ${sender.username}, ${recipient.username}, ${id}, ${sent},
+        ${sender.fingerprint}, ${recipient.fingerprint}, ${signed}
+      )`;
+    return { id, notify: row?.notify as boolean | undefined, email: row?.email as string | null };
+  });
+}
+
+async function setSenderStatus(
+  recipient: Correspondent,
+  sender: Correspondent,
+  status: "new" | "accepted" | "ignored",
+) {
+  const { error } = await recipient.client.rpc("set_sender_status", {
+    username: sender.username,
+    status,
+  });
+  if (error) throw error;
+}
+
 export {
   addProof,
+  correspondent,
   createChallenge,
   placeholderKey,
   publish,
   publishFirstKey,
   publishGpgKey,
   revoke,
+  setSenderStatus,
+  storeMessage,
   uniqueFingerprint,
   userWithName,
 };
+export type { Correspondent };

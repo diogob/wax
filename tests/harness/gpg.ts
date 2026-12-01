@@ -155,6 +155,44 @@ async function signEncrypt(
   ], text)).trimEnd();
 }
 
+// Runs a command shown to users, as `key`'s owner: in a fresh directory holding `files`, with
+// `key`'s keyring and `typed` on stdin. Returns the contents of the file named `output`.
+async function runUserCommand(
+  key: GpgKey,
+  command: string,
+  { files = {}, typed = "", output }: {
+    files?: Record<string, string>;
+    typed?: string;
+    output: string;
+  },
+): Promise<string> {
+  const dir = await Deno.makeTempDir({ prefix: "wax-cmd-" });
+  await Promise.all(
+    Object.entries(files).map(([name, content]) => Deno.writeTextFile(`${dir}/${name}`, content)),
+  );
+  const child = new Deno.Command("bash", {
+    args: ["-c", command],
+    cwd: dir,
+    env: { GNUPGHOME: key.home },
+    stdin: "piped",
+    stdout: "piped",
+    stderr: "piped",
+  }).spawn();
+  const writer = child.stdin.getWriter();
+  await writer.write(new TextEncoder().encode(typed));
+  await writer.close();
+  const { code, stderr } = await child.output();
+  if (code !== 0) throw new Error(`${command} failed:\n${new TextDecoder().decode(stderr)}`);
+  const result = await Deno.readTextFile(`${dir}/${output}`);
+  await Deno.remove(dir, { recursive: true });
+  return result;
+}
+
+// As shown to recipients: gpg --decrypt <file> (the sender's key imported beforehand).
+function decrypt(key: GpgKey, armored: string): Promise<string> {
+  return gpg(key.home, ["--decrypt"], armored);
+}
+
 function exportSecretKey(key: GpgKey): Promise<string> {
   return gpg(key.home, ["--armor", "--export-secret-keys", key.fingerprint]);
 }
@@ -170,6 +208,7 @@ export {
   clearsign,
   clearsignWithBoth,
   createGpgKey,
+  decrypt,
   exportSecretKey,
   importedValidity,
   importKey,
@@ -177,6 +216,7 @@ export {
   listKeys,
   lsignKey,
   revocationCertificate,
+  runUserCommand,
   setOwnertrust,
   signEncrypt,
   withExtraUserIds,
