@@ -1,22 +1,24 @@
 // The app. Pages not built yet are still in the mock (web/mock.html), which shrinks as they
 // move here. Pages and flows: docs/ui.md; calls: docs/contracts.md.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { type Signal, signal } from "@preact/signals";
+import { createContext } from "preact";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Database } from "../../supabase/functions/_glue/db.types.ts";
 import { callFunction, type Failure, fromRpc, type Result } from "./call.ts";
-import { go, route } from "./route.ts";
+import { currentRoute, followRoute, go } from "./route.ts";
 import {
-  account,
+  type Account,
   currentKey,
+  followAuth,
   loadProfile,
+  loadUsername,
   type Profile,
-  profile,
   type ProfileKey,
   signIn,
   signOut,
-  username,
 } from "./session.ts";
 import type { Api } from "./supabase.ts";
-import { clearValidity, importValidity, validity } from "./validity.ts";
+import { loadValidity, parseValidity, saveValidity } from "./validity.ts";
 import {
   ago,
   clearsignCommand,
@@ -28,7 +30,53 @@ import {
   Notice,
   short,
   Steps,
+  UiContext,
+  type UiState,
+  useUi,
 } from "./ui.tsx";
+
+// The signed-in user, created by App and read by pages with useSession(). Undefined while
+// loading; username is null until the user claims one.
+type Session = {
+  account: Signal<Account | null | undefined>;
+  username: Signal<string | null | undefined>;
+  profile: Signal<Profile | undefined>;
+  // Reloads the signed-in user's profile (after publishing or revoking a key).
+  reloadProfile: () => Promise<void>;
+};
+
+const SessionContext = createContext<Session | null>(null);
+
+function useSession(): Session {
+  const session = useContext(SessionContext);
+  if (!session) throw new Error("useSession outside <SessionContext.Provider>");
+  return session;
+}
+
+function createSession(api: Api): Session {
+  const account = signal<Account | null | undefined>(undefined);
+  const username = signal<string | null | undefined>(undefined);
+  const profile = signal<Profile | undefined>(undefined);
+  const reloadProfile = async () => {
+    if (!username.peek()) return;
+    const result = await loadProfile(api, username.peek()!);
+    if (result.failure) return console.error(result.failure);
+    profile.value = result.data;
+  };
+  return { account, username, profile, reloadProfile };
+}
+
+// A new account (or signing out): forget the previous user's data, then load the new one's.
+async function switchAccount(api: Api, session: Session, next: Account | null) {
+  session.account.value = next;
+  session.username.value = next ? undefined : null;
+  session.profile.value = undefined;
+  if (!next) return;
+  const result = await loadUsername(api);
+  if (result.failure) return console.error(result.failure);
+  session.username.value = result.data ?? null;
+  await session.reloadProfile();
+}
 
 type KeyChallenge = { challenge: string; fingerprint: string; userIds: string[] };
 
@@ -64,6 +112,7 @@ type SearchResult = Database["api"]["CompositeTypes"]["search_result"];
 
 // Search as you type; a late response never replaces a newer one.
 function Home({ api }: { api: Api }) {
+  const { account } = useSession();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const latest = useRef(0);
@@ -118,6 +167,7 @@ function Home({ api }: { api: Api }) {
 }
 
 function Login({ api }: { api: Api }) {
+  const { account } = useSession();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const { busy, run, error } = useCall();
@@ -154,6 +204,7 @@ function Login({ api }: { api: Api }) {
 
 // A signed-in user without a username is always sent here.
 function ChooseUsername({ api }: { api: Api }) {
+  const { username, reloadProfile } = useSession();
   const [name, setName] = useState("");
   const { busy, run, error } = useCall();
   return (
@@ -171,7 +222,7 @@ function ChooseUsername({ api }: { api: Api }) {
             async () => fromRpc(await api.rpc("claim_username", { name })),
             (claimed) => {
               username.value = claimed;
-              loadProfile(api);
+              reloadProfile();
               go("#/me");
             },
           )}
@@ -182,10 +233,9 @@ function ChooseUsername({ api }: { api: Api }) {
   );
 }
 
-// Sign-up, then the user's own keys.
 // Sign-up (publishing a key), then the user's own profile.
 function Me({ api }: { api: Api }) {
-  const own = profile.value;
+  const own = useSession().profile.value;
   if (!own?.keys) return <p>Loading…</p>;
   // After revoking their key, the user publishes a new one (signed by it alone).
   if (!currentKey(own.keys)) return <PublishKey api={api} again={own.keys.length > 0} />;
@@ -206,6 +256,7 @@ function ProfilePage({ api, name }: { api: Api; name: string }) {
 }
 
 function ProfileView({ api, profile }: { api: Api; profile: Profile }) {
+  const { username } = useSession();
   const keys = profile.keys ?? [];
   const key = currentKey(keys);
   return (
@@ -270,6 +321,7 @@ function PublishKey(
   const [started, setStarted] = useState<{ publicKey: string; challenge: KeyChallenge } | null>(
     null,
   );
+  const { reloadProfile } = useSession();
   const { busy, run, error } = useCall();
   const names = replacing || again
     ? ["New public key", "Sign challenge"]
@@ -360,7 +412,7 @@ function PublishKey(
           run(
             () => callFunction(api, "publish-key", { publicKey, signed }),
             async () => {
-              await loadProfile(api);
+              await reloadProfile();
               go("#/me");
             },
           );
@@ -376,6 +428,7 @@ function PublishKey(
 }
 
 function Settings({ api }: { api: Api }) {
+  const { account, profile } = useSession();
   const keys = profile.value?.keys;
   if (!keys) return <p>Loading…</p>;
   const key = currentKey(keys);
@@ -419,6 +472,7 @@ function Settings({ api }: { api: Api }) {
 // Seal colours come from the key validity in the user's own gpg, imported here and kept in this
 // browser (web/src/validity.ts).
 function SealColours() {
+  const { validity } = useUi();
   const file = "wax-key-validity.txt";
   const count = Object.keys(validity.value).length;
   const [imported, setImported] = useState(false);
@@ -442,9 +496,11 @@ function SealColours() {
         armored={false}
         submit="Import"
         onSubmit={(text) => {
-          const failure = importValidity(text);
-          if (!failure) setImported(true);
-          return failure;
+          const levels = parseValidity(text);
+          if (!levels) return "That doesn't look like gpg --list-keys --with-colons output.";
+          saveValidity(levels);
+          validity.value = levels;
+          setImported(true);
         }}
       />
       {imported && <p>Imported: {count} keys above unknown.</p>}
@@ -453,7 +509,11 @@ function SealColours() {
           <button
             type="button"
             class="secondary"
-            onClick={() => (clearValidity(), setImported(false))}
+            onClick={() => {
+              saveValidity({});
+              validity.value = {};
+              setImported(false);
+            }}
           >
             Forget imported colours
           </button>
@@ -464,7 +524,7 @@ function SealColours() {
 }
 
 function ReplaceKey({ api }: { api: Api }) {
-  const keys = profile.value?.keys;
+  const keys = useSession().profile.value?.keys;
   if (!keys) return <p>Loading…</p>;
   const key = currentKey(keys);
   if (!key) return <PublishKey api={api} again />;
@@ -473,6 +533,7 @@ function ReplaceKey({ api }: { api: Api }) {
 
 // Any key that isn't revoked yet: the current one, or one it replaced.
 function RevokeKey({ api }: { api: Api }) {
+  const { profile, reloadProfile } = useSession();
   const keys = profile.value?.keys?.filter((record) => !record.revoked_at);
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const { busy, run, error } = useCall();
@@ -513,7 +574,7 @@ function RevokeKey({ api }: { api: Api }) {
           run(
             () => callFunction(api, "revoke-key", { fingerprint, revocation }),
             async () => {
-              await loadProfile(api);
+              await reloadProfile();
               go("#/settings");
             },
           );
@@ -528,6 +589,7 @@ function RevokeKey({ api }: { api: Api }) {
 // ---------------------------------------------------------------------------
 
 function Nav() {
+  const { account, username, profile } = useSession();
   const name = username.value;
   return (
     <NavBar
@@ -553,7 +615,8 @@ function Nav() {
 }
 
 function Page({ api }: { api: Api }) {
-  const [, first, second] = route.value.slice(1).split("/");
+  const { account, username } = useSession();
+  const [, first, second] = useUi().route.value.slice(1).split("/");
   // Signed in without a username: always choose one first.
   if (account.value && username.value === null) return <ChooseUsername api={api} />;
   if (first === "" || first === undefined) return <Home api={api} />;
@@ -576,14 +639,24 @@ function Page({ api }: { api: Api }) {
   return <p>Not found.</p>;
 }
 
+// Owns all client state: the route and seal colours (UiState) and the session.
 function App({ api }: { api: Api }) {
+  const [ui] = useState<UiState>(() => ({
+    route: signal(currentRoute()),
+    validity: signal(loadValidity()),
+  }));
+  const [session] = useState(() => createSession(api));
+  useEffect(() => followRoute((route) => (ui.route.value = route)), []);
+  useEffect(() => followAuth(api, (next) => switchAccount(api, session, next)), []);
   return (
-    <>
-      <Nav />
-      <main key={route.value}>
-        <Page api={api} />
-      </main>
-    </>
+    <UiContext.Provider value={ui}>
+      <SessionContext.Provider value={session}>
+        <Nav />
+        <main key={ui.route.value}>
+          <Page api={api} />
+        </main>
+      </SessionContext.Provider>
+    </UiContext.Provider>
   );
 }
 

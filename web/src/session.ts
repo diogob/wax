@@ -1,5 +1,5 @@
-// The signed-in user: auth session, username, and own profile. Undefined while loading.
-import { signal } from "@preact/signals";
+// The signed-in user: auth session, username and own profile. No state here: the app keeps
+// it (app.tsx Session).
 import { fromRpc, type Result } from "./call.ts";
 import type { Database } from "../../supabase/functions/_glue/db.types.ts";
 import type { Api } from "./supabase.ts";
@@ -8,45 +8,34 @@ type Profile = Database["api"]["CompositeTypes"]["profile"];
 type ProfileKey = Database["api"]["CompositeTypes"]["profile_key"];
 type Account = { userId: string; email: string };
 
-const account = signal<Account | null | undefined>(undefined);
-// Null until the user claims one.
-const username = signal<string | null | undefined>(undefined);
-const profile = signal<Profile | undefined>(undefined);
-
-/** Follows the auth session; loads the username and profile on sign-in. */
-function startSession(api: Api) {
-  api.auth.onAuthStateChange((_event, session) => {
+/**
+ * Calls `onChange` with the signed-in account (null when signed out): once on start, then
+ * whenever the user changes (not on token refreshes). Returns the unsubscribe.
+ */
+function followAuth(api: Api, onChange: (account: Account | null) => void): () => void {
+  let previous: Account | null | undefined;
+  const { data } = api.auth.onAuthStateChange((_event, session) => {
     // Back from a magic link: supabase-js exchanged ?code=…; drop it from the address bar.
     if (session && location.search.includes("code=")) {
       history.replaceState(null, "", location.pathname + location.hash);
     }
     const next = session ? { userId: session.user.id, email: session.user.email ?? "" } : null;
-    // Same user as before (e.g. a token refresh): nothing to reload. While loading, account is
-    // undefined, so the first event always applies, including "signed out" (null).
-    const previous = account.peek();
     if (previous !== undefined && next?.userId === previous?.userId) return;
-    account.value = next;
-    username.value = next ? undefined : null;
-    profile.value = undefined;
+    previous = next;
     // Not awaited inside the callback: supabase-js deadlocks on calls made from it.
-    if (next) setTimeout(() => loadUsername(api));
+    setTimeout(() => onChange(next));
   });
+  return () => data.subscription.unsubscribe();
 }
 
-async function loadUsername(api: Api) {
+/** The caller's username; null until they claim one. */
+async function loadUsername(api: Api): Promise<Result<string | null>> {
   // The generated type says string; it is null until the user claims a username.
-  const result = fromRpc(await api.rpc("my_username"));
-  if (result.failure) return console.error(result.failure);
-  username.value = result.data ?? null;
-  if (result.data) await loadProfile(api);
+  return fromRpc(await api.rpc("my_username"));
 }
 
-/** Reloads the signed-in user's profile (after publishing or revoking a key). */
-async function loadProfile(api: Api) {
-  if (!username.peek()) return;
-  const result = fromRpc(await api.rpc("profile", { username: username.peek()! }));
-  if (result.failure) return console.error(result.failure);
-  profile.value = result.data;
+async function loadProfile(api: Api, username: string): Promise<Result<Profile>> {
+  return fromRpc(await api.rpc("profile", { username }));
 }
 
 /** Sends a magic link that brings the user back to this page. */
@@ -74,5 +63,5 @@ function currentKey(keys: ProfileKey[] | null | undefined): ProfileKey | undefin
   return newest && !newest.revoked_at ? newest : undefined;
 }
 
-export { account, currentKey, loadProfile, profile, signIn, signOut, startSession, username };
-export type { Profile, ProfileKey };
+export { currentKey, followAuth, loadProfile, loadUsername, signIn, signOut };
+export type { Account, Profile, ProfileKey };

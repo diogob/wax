@@ -1,6 +1,6 @@
 // In-memory fake backend for the UI mock. Nothing here talks to Supabase.
 import { computed, signal } from "@preact/signals";
-import { validity } from "../validity.ts";
+import type { Levels } from "../validity.ts";
 
 type SenderStatus = "new" | "accepted" | "ignored";
 
@@ -91,6 +91,8 @@ const messages = signal<Message[]>([]);
 const acceptsMe = ["bob"];
 // How the signed-in user rates each sender.
 const senderStatus = signal<Record<string, SenderStatus>>({});
+// Seal colours, as if imported from gpg; in memory only, not in localStorage.
+const validity = signal<Levels>({});
 
 const me = computed(() => {
   const username = session.value?.username;
@@ -136,7 +138,6 @@ function signInAsAlice() {
     },
   };
   senderStatus.value = { bob: "accepted" };
-  // As if imported from gpg (seal colours); set in memory only, not in localStorage.
   validity.value = {
     [fakeFingerprint("alice")]: "ultimate",
     [fakeFingerprint("bob-2")]: "full",
@@ -171,5 +172,6 @@ export {
   signOut,
   SITE,
   updateProfile,
+  validity,
 };
 export type { KeyRecord, Message, Profile, Proof, SenderStatus, Session };

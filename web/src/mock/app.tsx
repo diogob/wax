@@ -1,6 +1,7 @@
 // UI mock: every page and flow from docs/ui.md, backed by ./data.ts instead of Supabase.
+import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
-import { go, route } from "../route.ts";
+import { currentRoute, followRoute, go } from "../route.ts";
 import {
   ago,
   clearsignCommand,
@@ -10,6 +11,9 @@ import {
   NavBar,
   Notice,
   short,
+  UiContext,
+  type UiState,
+  useUi,
 } from "../ui.tsx";
 import {
   acceptsMe,
@@ -28,6 +32,7 @@ import {
   signOut,
   SITE,
   updateProfile,
+  validity,
 } from "./data.ts";
 
 // ---------------------------------------------------------------------------
@@ -601,7 +606,7 @@ function DeleteAccount() {
 // ---------------------------------------------------------------------------
 
 function Page() {
-  const [, first, second] = route.value.slice(1).split("/");
+  const [, first, second] = useUi().route.value.slice(1).split("/");
   switch (first) {
     case "":
     case undefined:
@@ -627,14 +632,16 @@ function Page() {
 }
 
 function MockApp() {
+  const [ui] = useState<UiState>(() => ({ route: signal(currentRoute()), validity }));
+  useEffect(() => followRoute((route) => (ui.route.value = route)), []);
   return (
-    <>
+    <UiContext.Provider value={ui}>
       <Nav />
-      <main key={route.value}>
+      <main key={ui.route.value}>
         <Page />
       </main>
       <MockControls />
-    </>
+    </UiContext.Provider>
   );
 }
 

@@ -1,9 +1,21 @@
 // Building blocks shared by the app and the mock (web/mock.html).
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import type { Signal } from "@preact/signals";
+import { type ComponentChildren, createContext } from "preact";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { type Failure, retryable } from "./call.ts";
-import { route } from "./route.ts";
-import { validityOf } from "./validity.ts";
+import { type Levels, validityOf } from "./validity.ts";
+
+// What the building blocks read from the page: the route (NavBar) and the viewer's key validity
+// (Seal). The app and the mock each create it and provide it with <UiContext.Provider>.
+type UiState = { route: Signal<string>; validity: Signal<Levels> };
+
+const UiContext = createContext<UiState | null>(null);
+
+function useUi(): UiState {
+  const state = useContext(UiContext);
+  if (!state) throw new Error("useUi outside <UiContext.Provider>");
+  return state;
+}
 
 function CopyBox({ text, hint }: { text: string; hint?: string }) {
   const [copied, setCopied] = useState(false);
@@ -195,6 +207,7 @@ function NavBar(
     children?: ComponentChildren;
   },
 ) {
+  const { route } = useUi();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [route.value]);
   return (
@@ -263,11 +276,12 @@ function sealOutline(fingerprint: string): string {
 
 // `fingerprint`: the user's current key, if any.
 function Seal({ username, fingerprint }: { username: string; fingerprint?: string | null }) {
+  const { validity } = useUi();
   const initial = username[0]!.toUpperCase();
   return (
     <svg
       class="seal"
-      data-validity={validityOf(fingerprint)}
+      data-validity={validityOf(validity.value, fingerprint)}
       viewBox="0 0 40 40"
       aria-hidden="true"
     >
@@ -302,4 +316,7 @@ export {
   Seal,
   short,
   Steps,
+  UiContext,
+  useUi,
 };
+export type { UiState };
