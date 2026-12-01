@@ -28,9 +28,9 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
 - Errors: a failed call shows its message. On `unavailable`, `internal` and network errors it also
   shows **Retry**, which sends the same request again (the first one may have succeeded; every call
   is idempotent). `bad_request` and `conflict` need the user to change something.
-- The app (`web/src/app.tsx`) has search, profiles, sign-in, username, publish, replace and revoke.
-  Everything else is still in the mock (`/mock.html`), which loses each page once the real one
-  exists.
+- The app (`web/src/app.tsx`) has search, profiles, sign-in, username, publish, replace, revoke and
+  GitHub proofs. Everything else is still in the mock (`/mock.html`), which loses each page once the
+  real one exists.
 
 ## Pages
 
@@ -50,9 +50,9 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
    here) → publish key: enter its fingerprint → copy the export command → drop the file → copy the
    challenge command → drop its output file → `#/me`. Without a key you can browse but not send or
    receive; the page says why.
-2. **GitHub proof** (`#/me`, one page of numbered steps): enter GitHub username → copy the proof
-   command → create a public gist from the output file → paste its URL → verified, or the reason it
-   failed.
+2. **GitHub proof** (`#/me/github`, one page of numbered steps): enter GitHub username → copy the
+   proof command → create a public gist from the output file → paste its URL → verified, or the
+   reason it failed.
 3. **Profile key**: the current key shows `curl -sf <key URL> | gpg --import` (the one copy button);
    each key in history links to its key URL (`docs/contracts.md` `## Keys`). Publishing shows the
    key's user IDs, which become public.

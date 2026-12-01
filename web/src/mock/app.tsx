@@ -4,7 +4,6 @@ import { useEffect, useState } from "preact/hooks";
 import { currentRoute, followRoute, go } from "../route.ts";
 import {
   ago,
-  clearsignCommand,
   CopyBox,
   FileBox as RealFileBox,
   Handle as RealHandle,
@@ -31,7 +30,6 @@ import {
   signInAsAlice,
   signOut,
   SITE,
-  updateProfile,
   validity,
 } from "./data.ts";
 
@@ -152,8 +150,8 @@ function ProfileSummary({ profile, link }: { profile: Profile; link?: boolean })
   );
 }
 
-// The profile and key parts of #/me are in the real app (web/src/app.tsx); proofs and sending
-// are still here.
+// The profile, key and proof parts of #/me are in the real app (web/src/app.tsx); sending is
+// still here.
 function Me() {
   const user = session.value;
   if (!user?.username || !currentKey(me.value)) return <RequireSignIn />;
@@ -162,20 +160,6 @@ function Me() {
       <h1>
         <Handle username={user.username} />
       </h1>
-      <h2>GitHub</h2>
-      {me.value!.proofs.length === 0 && <p>No proofs.</p>}
-      <ul>
-        {me.value!.proofs.map((proof) => (
-          <li>
-            @{proof.github} {proof.stale
-              ? <span class="stale">made with an older key</span>
-              : <span class="ok">verified {ago(proof.created)}</span>}
-          </li>
-        ))}
-      </ul>
-      <p>
-        <a href="#/me/github">Add a GitHub proof</a>
-      </p>
       <h2>Send</h2>
       <ul>
         {Object.keys(profiles.value)
@@ -188,116 +172,6 @@ function Me() {
             </li>
           ))}
       </ul>
-    </>
-  );
-}
-
-// One page of numbered steps; each step appears once the previous one is done.
-function GithubProof() {
-  const [typed, setTyped] = useState("");
-  const [github, setGithub] = useState("");
-  const [createdAt, setCreatedAt] = useState("");
-  const key = currentKey(me.value);
-  const username = session.value?.username;
-  if (!username || !key) return <RequireSignIn />;
-
-  const file = `wax-github-proof-${github}.asc`;
-  const statement = [
-    "Wax github proof v1",
-    `Origin: ${SITE}`,
-    `User: ${username}`,
-    `GitHub: ${github}`,
-    `Fingerprint: ${key.fingerprint}`,
-    `Created: ${createdAt}`,
-  ].join("\n");
-
-  return (
-    <>
-      <h1>Add a GitHub proof</h1>
-      <p>Links your GitHub account to this key, through a public gist only you could create.</p>
-      <ol>
-        <li>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              setGithub(typed.trim());
-              setCreatedAt(now());
-            }}
-          >
-            <input
-              placeholder="GitHub username"
-              value={typed}
-              onInput={(event) => setTyped(event.currentTarget.value)}
-            />
-            <button type="submit" disabled={!typed.trim() || typed.trim() === github}>
-              {github ? "Change" : "Next"}
-            </button>
-          </form>
-        </li>
-        {github && (
-          <>
-            <li>
-              Sign the proof:
-              <CopyBox
-                text={clearsignCommand(statement, file)}
-                hint={`gpg asks for your passphrase, then writes ${file}.`}
-              />
-            </li>
-            <li>
-              Open <a href="https://gist.github.com" target="_blank">gist.github.com</a>{" "}
-              as @{github} and drag <code>{file}</code> into it, then create a{" "}
-              <strong>public</strong> gist.
-            </li>
-            <li>
-              Paste the gist's URL:
-              <GistUrl
-                github={github}
-                onVerified={() => {
-                  updateProfile(username, (profile) => ({
-                    ...profile,
-                    proofs: [
-                      { github, created: now(), stale: false },
-                      ...profile.proofs.filter((proof) => proof.github !== github),
-                    ],
-                  }));
-                  go("#/me");
-                }}
-              />
-            </li>
-          </>
-        )}
-      </ol>
-    </>
-  );
-}
-
-function GistUrl({ github, onVerified }: { github: string; onVerified: () => void }) {
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-  const verify = () => {
-    if (!url.startsWith(`https://gist.github.com/${github}/`)) {
-      return setError(`Expected a gist owned by @${github}: https://gist.github.com/${github}/…`);
-    }
-    onVerified();
-  };
-  return (
-    <>
-      <input
-        placeholder={`https://gist.github.com/${github}/…`}
-        value={url}
-        onInput={(event) => setUrl(event.currentTarget.value)}
-      />
-      {error && <p class="error">{error}</p>}
-      <div class="row">
-        <button type="button" onClick={verify}>Verify</button>
-        <button
-          type="button"
-          class="mock"
-          onClick={() => setUrl(`https://gist.github.com/${github}/3f2a9c`)}
-        >
-          Fill example (mock)
-        </button>
-      </div>
     </>
   );
 }
@@ -616,7 +490,7 @@ function Page() {
         </p>
       );
     case "me":
-      return second === "github" ? <GithubProof /> : <Me />;
+      return <Me />;
     case "send":
       return <Send username={second ?? ""} />;
     case "inbox":

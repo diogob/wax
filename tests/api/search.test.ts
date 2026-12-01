@@ -2,7 +2,15 @@ import { after, describe, it } from "node:test";
 import { expect } from "@std/expect";
 import { anonClient } from "../harness/clients.ts";
 import { closeSql, uid } from "../harness/db.ts";
-import { publishFirstKey, revoke, userWithName } from "../harness/keys.ts";
+import {
+  addProof,
+  createChallenge,
+  publish,
+  publishFirstKey,
+  revoke,
+  uniqueFingerprint,
+  userWithName,
+} from "../harness/keys.ts";
 
 after(closeSql);
 
@@ -92,6 +100,31 @@ describe("search", () => {
       const result = await anonClient().rpc("search", { query: prefix });
 
       expect(result.data?.length).toBe(20);
+    });
+  });
+
+  describe("when the user proved a GitHub account with their current key", () => {
+    it("returns the account", async () => {
+      const user = await userWithName();
+      await addProof(user, await publishFirstKey(user), "octocat");
+
+      const result = await anonClient().rpc("search", { query: user.username });
+
+      expect(result.data?.[0]?.github).toEqual(["octocat"]);
+    });
+  });
+
+  describe("when the key that made a proof was replaced", () => {
+    it("leaves the account out", async () => {
+      const user = await userWithName();
+      const first = await publishFirstKey(user);
+      await addProof(user, first, "octocat");
+      const second = uniqueFingerprint();
+      await publish(user, await createChallenge(user.id, second), second, first);
+
+      const result = await anonClient().rpc("search", { query: user.username });
+
+      expect(result.data?.[0]?.github).toEqual([]);
     });
   });
 });

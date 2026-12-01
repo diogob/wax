@@ -126,6 +126,7 @@ export type Database = {
         username: string | null;
         fingerprint: string | null;
         published_at: string | null;
+        github: string[] | null;
       };
     };
   };

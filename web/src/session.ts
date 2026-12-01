@@ -6,6 +6,7 @@ import type { Api } from "./supabase.ts";
 
 type Profile = Database["api"]["CompositeTypes"]["profile"];
 type ProfileKey = Database["api"]["CompositeTypes"]["profile_key"];
+type ProfileProof = Database["api"]["CompositeTypes"]["profile_proof"];
 type Account = { userId: string; email: string };
 
 /**
@@ -64,4 +65,4 @@ function currentKey(keys: ProfileKey[] | null | undefined): ProfileKey | undefin
 }
 
 export { currentKey, followAuth, loadProfile, loadUsername, signIn, signOut };
-export type { Account, Profile, ProfileKey };
+export type { Account, Profile, ProfileKey, ProfileProof };

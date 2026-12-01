@@ -108,11 +108,6 @@ function senderStatusOf(sender: string): SenderStatus {
   return senderStatus.value[sender] ?? "new";
 }
 
-function updateProfile(username: string, change: (profile: Profile) => Profile) {
-  const profile = profiles.value[username]!;
-  profiles.value = { ...profiles.value, [username]: change(profile) };
-}
-
 function receive(from: string, read = false, sent = now()) {
   const to = session.value!.username!;
   const message = {
@@ -171,7 +166,6 @@ export {
   signInAsAlice,
   signOut,
   SITE,
-  updateProfile,
   validity,
 };
 export type { KeyRecord, Message, Profile, Proof, SenderStatus, Session };
