@@ -1,4 +1,4 @@
-// Building blocks shared by the app and the mock (web/mock.html).
+// Building blocks shared by the app's pages.
 import type { Signal } from "@preact/signals";
 import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
@@ -6,7 +6,7 @@ import { type Failure, retryable } from "./call.ts";
 import { type Levels, validityOf } from "./validity.ts";
 
 // What the building blocks read from the page: the route (NavBar) and the viewer's key validity
-// (Seal). The app and the mock each create it and provide it with <UiContext.Provider>.
+// (Seal). App creates it and provides it with <UiContext.Provider>.
 type UiState = { route: Signal<string>; validity: Signal<Levels> };
 
 const UiContext = createContext<UiState | null>(null);
@@ -38,7 +38,7 @@ function CopyBox({ text, hint }: { text: string; hint?: string }) {
 type Chosen = { name: string; text: string };
 
 // The command writes its output to a file; the user drops or picks that file here. `extra`
-// renders more buttons next to submit, and can fill in a file (the mock's example files).
+// renders more buttons next to submit, and can fill in a file.
 function FileBox(
   { file, submit, busy, onSubmit, extra, armored = true }: {
     file: string;

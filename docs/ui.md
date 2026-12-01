@@ -28,24 +28,23 @@ Pages and user flows. Calls: `docs/contracts.md`. Statements: `docs/statements.m
 - Errors: a failed call shows its message. On `unavailable`, `internal` and network errors it also
   shows **Retry**, which sends the same request again (the first one may have succeeded; every call
   is idempotent). `bad_request` and `conflict` need the user to change something.
-- The app (`web/src/app.tsx`) has every page except deleting the account, which is still in the mock
-  (`/mock.html`).
 
 ## Pages
 
-| Route           | Who                 | Content                                            |
-| --------------- | ------------------- | -------------------------------------------------- |
-| `#/`            | anyone              | What Wax is, search                                |
-| `#/login`       | signed out          | Email form (magic link)                            |
-| `#/u/:username` | anyone              | Profile; "Send message"                            |
-| `#/me`          | signed in           | Onboarding until done, then own profile and proofs |
-| `#/me/github`   | signed in, with key | Add a GitHub proof                                 |
-| `#/send/:user`  | signed in, with key | Send a message                                     |
-| `#/inbox`       | signed in, with key | Received messages                                  |
-| `#/inbox/:id`   | signed in, with key | One received message                               |
-| `#/outbox`      | signed in           | Sent messages                                      |
-| `#/outbox/:id`  | signed in           | One sent message                                   |
-| `#/settings`    | signed in           | Key, ignored senders, account                      |
+| Route               | Who                 | Content                                            |
+| ------------------- | ------------------- | -------------------------------------------------- |
+| `#/`                | anyone              | What Wax is, search                                |
+| `#/login`           | signed out          | Email form (magic link)                            |
+| `#/u/:username`     | anyone              | Profile; "Send message"                            |
+| `#/me`              | signed in           | Onboarding until done, then own profile and proofs |
+| `#/me/github`       | signed in, with key | Add a GitHub proof                                 |
+| `#/send/:user`      | signed in, with key | Send a message                                     |
+| `#/inbox`           | signed in, with key | Received messages                                  |
+| `#/inbox/:id`       | signed in, with key | One received message                               |
+| `#/outbox`          | signed in           | Sent messages                                      |
+| `#/outbox/:id`      | signed in           | One sent message                                   |
+| `#/settings`        | signed in           | Key, ignored senders, account                      |
+| `#/settings/delete` | signed in           | Delete account (type username to confirm)          |
 
 ## Flows
 

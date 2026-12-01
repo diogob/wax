@@ -9,8 +9,8 @@ everything else on Supabase.
 
 ## Database
 
-- Rows are immutable. The one exception is account erasure (`service.delete_account`, the only
-  user of the `wax.purge` bypass; why: `docs/contracts.md` "## Accounts").
+- Rows are immutable. The one exception is account erasure (`service.delete_account`, the only user
+  of the `wax.purge` bypass; why: `docs/contracts.md` "## Accounts").
 - Store facts (events, history, `created_at`); derive states from them. Don't add a column that
   existing rows already determine; write a function instead (e.g. `private.is_hidden(message)`).
 
@@ -79,8 +79,7 @@ everything else on Supabase.
 - Imported modules are stateless: no module-level signals, mutable variables or listeners registered
   on import. Client state is created by the root component (`App`) and reaches components through
   Preact context (`UiContext` in `ui.tsx`, `SessionContext` in `app.tsx`); `session.ts`, `route.ts`
-  and `validity.ts` export functions that take or return values. The mock's fake backend
-  (`web/src/mock/data.ts`) is the exception, until the mock is removed.
+  and `validity.ts` export functions that take or return values.
 - Prefer `map`/`filter`/`Object.fromEntries` over loops that push into an array or fill a record.
   Avoid `reduce` that builds objects. Descriptive names (`field`, `index`), not single letters.
 - Exports go in one list at the end of the module (`export { … }` / `export type { … }`), never

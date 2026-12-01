@@ -133,8 +133,7 @@ Rules for publishing and serving keys.
 
 Decision (2026-12-01): users can erase their account themselves (Settings → Delete account), as
 GDPR's right to erasure (Art. 17) asks. Hiding rows behind a "deleted" fact would not do: hidden
-data is still personal data. Wax can read more than it may seem; only message bodies are
-encrypted:
+data is still personal data. Wax can read more than it may seem; only message bodies are encrypted:
 
 - the email (`auth.users`), username, GitHub handles, gist ids and proof text;
 - key user IDs (usually `Name <email>`);
@@ -149,8 +148,8 @@ repeat; a failure after the database step is `unavailable`, and Retry finishes t
 
 - username, keys, revocations, key challenges, GitHub proofs and their removals;
 - every message the user sent or received, and its notification record: the other side loses its
-  copy too. A message is personal data of both; keeping one side with a placeholder would keep
-  the metadata (when, how large, with whom) that erasure is meant to remove;
+  copy too. A message is personal data of both; keeping one side with a placeholder would keep the
+  metadata (when, how large, with whom) that erasure is meant to remove;
 - sender statuses on both sides (the user's, and others' about them);
 - key files of keys that weren't revoked;
 - the auth user, with the email.
@@ -160,14 +159,14 @@ Kept, and why:
 - **Revoked key files.** They warn anyone importing an old link that the key must not be used
   (security of third parties). They still carry the key's user IDs.
 - **`account_deletions`**: user id, username, the key files to remove, when. The username stays
-  taken forever, so nobody can claim it and pose as the former user to their contacts; the key
-  file list lets a retry finish the job.
+  taken forever, so nobody can claim it and pose as the former user to their contacts; the key file
+  list lets a retry finish the job.
 - Not covered by the button: Supabase logs and backups, which expire on their own retention.
 
-| Error         | When                                                                    |
-| ------------- | ----------------------------------------------------------------------- |
-| `bad_request` | the typed username is not the caller's                                  |
-| `unavailable` | the rows are erased, but the key files or the auth user aren't: retry   |
+| Error         | When                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| `bad_request` | the typed username is not the caller's                                |
+| `unavailable` | the rows are erased, but the key files or the auth user aren't: retry |
 
 ## Avatars
 

@@ -1,5 +1,4 @@
-// The app. Pages not built yet are still in the mock (web/mock.html), which shrinks as they
-// move here. Pages and flows: docs/ui.md; calls: docs/contracts.md.
+// The app. Pages and flows: docs/ui.md; calls: docs/contracts.md.
 import { type Signal, signal } from "@preact/signals";
 import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
@@ -971,6 +970,9 @@ function Settings({ api }: { api: Api }) {
       <p>{account.value?.email}</p>
       <div class="row">
         <button type="button" class="secondary" onClick={() => signOut(api)}>Sign out</button>
+        <button type="button" class="danger" onClick={() => go("#/settings/delete")}>
+          Delete account
+        </button>
       </div>
     </>
   );
@@ -1026,6 +1028,45 @@ function SealColours() {
           </button>
         </div>
       )}
+    </>
+  );
+}
+
+// Erases the account (docs/contracts.md "## Accounts"), then signs out.
+function DeleteAccount({ api }: { api: Api }) {
+  const { username } = useSession();
+  const [typed, setTyped] = useState("");
+  const { busy, run, error } = useCall();
+  const name = username.value;
+  if (!name) return <p>Loading…</p>;
+  return (
+    <>
+      <h1>Delete your account</h1>
+      <Notice>
+        Erases your profile, keys, GitHub proofs, sender statuses, your email, and every message you
+        sent or received (your correspondents lose their copies too). Revoked key files stay, to
+        warn anyone importing them. @{name} can never be claimed again. This can't be undone.
+      </Notice>
+      <label>
+        Type your username to confirm
+        <input value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+      </label>
+      {error}
+      <div class="row">
+        <button
+          type="button"
+          class="danger"
+          disabled={typed !== name || busy}
+          onClick={() =>
+            run(
+              () => callFunction(api, "delete-account", { username: typed }),
+              // The auth user is gone; signing out clears the session in this browser.
+              () => signOut(api),
+            )}
+        >
+          {busy ? "Deleting…" : "Delete account"}
+        </button>
+      </div>
     </>
   );
 }
@@ -1157,6 +1198,7 @@ function Page({ api }: { api: Api }) {
   if (first === "settings" && !second) return <Settings api={api} />;
   if (first === "settings" && second === "replace") return <ReplaceKey api={api} />;
   if (first === "settings" && second === "revoke") return <RevokeKey api={api} />;
+  if (first === "settings" && second === "delete") return <DeleteAccount api={api} />;
   return <p>Not found.</p>;
 }
 
