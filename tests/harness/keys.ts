@@ -82,7 +82,24 @@ function revoke(user: { id: string }, fingerprint: string, revocation = "revocat
   });
 }
 
+// A proof as verify-proof stores it after checking the gist; any text stands in for the signature.
+function addProof(
+  user: { id: string; username: string },
+  fingerprint: string,
+  github = "octocat",
+  gistId = "aa11",
+) {
+  return as({ role: "service_role" }, async (tx) => {
+    const [row] = await tx`
+      select service.add_github_proof(
+        ${user.id}, ${user.username}, ${github}, ${fingerprint}, ${gistId}, 'signed'
+      ) as id`;
+    return row!.id as string;
+  });
+}
+
 export {
+  addProof,
   createChallenge,
   placeholderKey,
   publish,

@@ -28,6 +28,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      remove_github_proof: { Args: { id: string }; Returns: undefined };
       search: {
         Args: { query: string };
         Returns: Database["api"]["CompositeTypes"]["search_result"][];
@@ -46,12 +47,21 @@ export type Database = {
       profile: {
         username: string | null;
         keys: Database["api"]["CompositeTypes"]["profile_key"][] | null;
+        proofs: Database["api"]["CompositeTypes"]["profile_proof"][] | null;
       };
       profile_key: {
         fingerprint: string | null;
         published_at: string | null;
         replaced_by: string | null;
         revoked_at: string | null;
+      };
+      profile_proof: {
+        id: string | null;
+        github: string | null;
+        gist_id: string | null;
+        fingerprint: string | null;
+        verified_at: string | null;
+        stale: boolean | null;
       };
       search_result: {
         username: string | null;
@@ -68,6 +78,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_github_proof: {
+        Args: {
+          fingerprint: string;
+          gist_id: string;
+          github: string;
+          signed: string;
+          user_id: string;
+          username: string;
+        };
+        Returns: string;
+      };
       create_key_challenge: {
         Args: { fingerprint: string; user_id: string };
         Returns: {
@@ -106,6 +127,14 @@ export type Database = {
       revoke_key: {
         Args: { fingerprint: string; revocation: string; user_id: string };
         Returns: string;
+      };
+      signer: {
+        Args: { user_id: string };
+        Returns: {
+          fingerprint: string;
+          public_key: string;
+          username: string;
+        }[];
       };
     };
     Enums: {

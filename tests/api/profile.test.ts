@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { anonClient } from "../harness/clients.ts";
 import { closeSql, uniqueUsername } from "../harness/db.ts";
 import {
+  addProof,
   createChallenge,
   publish,
   publishFirstKey,
@@ -20,7 +21,7 @@ describe("profile", () => {
 
       const result = await anonClient().rpc("profile", { username });
 
-      expect(result.data).toEqual({ username: null, keys: null });
+      expect(result.data).toEqual({ username: null, keys: null, proofs: null });
     });
   });
 
@@ -30,7 +31,7 @@ describe("profile", () => {
 
       const result = await anonClient().rpc("profile", { username: user.username });
 
-      expect(result.data).toEqual({ username: user.username, keys: [] });
+      expect(result.data).toEqual({ username: user.username, keys: [], proofs: [] });
     });
   });
 
@@ -93,6 +94,67 @@ describe("profile", () => {
           revoked_at: expect.any(String),
         }),
       ]);
+    });
+  });
+
+  describe("when the user has a proof made with their current key", () => {
+    it("returns it, not stale", async () => {
+      const user = await userWithName();
+      const fingerprint = await publishFirstKey(user);
+      const id = await addProof(user, fingerprint, "octocat", "aa11");
+
+      const result = await anonClient().rpc("profile", { username: user.username });
+
+      expect(result.data?.proofs).toEqual([
+        expect.objectContaining({
+          id,
+          github: "octocat",
+          gist_id: "aa11",
+          fingerprint,
+          stale: false,
+        }),
+      ]);
+    });
+  });
+
+  describe("when the user replaced the key that made a proof", () => {
+    it("returns the proof as stale", async () => {
+      const user = await userWithName();
+      const first = await publishFirstKey(user);
+      await addProof(user, first);
+      const second = uniqueFingerprint();
+      await publish(user, await createChallenge(user.id, second), second, first);
+
+      const result = await anonClient().rpc("profile", { username: user.username });
+
+      expect(result.data?.proofs?.[0]?.stale).toBe(true);
+    });
+  });
+
+  describe("when the user proved the same GitHub account twice, in different case", () => {
+    it("returns only the newer proof", async () => {
+      const user = await userWithName();
+      const fingerprint = await publishFirstKey(user);
+      await addProof(user, fingerprint, "octocat", "aa11");
+      const newer = await addProof(user, fingerprint, "OctoCat", "bb22");
+
+      const result = await anonClient().rpc("profile", { username: user.username });
+
+      expect(result.data?.proofs?.map((proof) => proof.id)).toEqual([newer]);
+    });
+  });
+
+  describe("when the user removed their latest proof for an account", () => {
+    it("returns no proof for it (the older one doesn't come back)", async () => {
+      const user = await userWithName();
+      const fingerprint = await publishFirstKey(user);
+      await addProof(user, fingerprint, "octocat", "aa11");
+      const newer = await addProof(user, fingerprint, "octocat", "bb22");
+      await user.client.rpc("remove_github_proof", { id: newer });
+
+      const result = await anonClient().rpc("profile", { username: user.username });
+
+      expect(result.data?.proofs).toEqual([]);
     });
   });
 });
