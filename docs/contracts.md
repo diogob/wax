@@ -27,6 +27,8 @@ How the browser talks to Supabase, per flow. Statement formats: `docs/statements
 | Search                | `api.search(query)`                                                    | —                                                              |
 | Inbox / outbox        | `api.inbox()`, `api.outbox()`, `api.message(id)`                       | —                                                              |
 | Set a sender's status | `api.set_sender_status(username, status)`                              | —                                                              |
+| Ignored senders       | `api.ignored_senders()`                                                | —                                                              |
+| Delete the account    | `delete-account` `{username}` (typed to confirm)                       | `service.delete_account`, then key files, then the auth user   |
 
 Error codes per call are added as each flow is implemented.
 
@@ -126,6 +128,46 @@ Rules for publishing and serving keys.
   object with the revocation signature merged in, so importing an old link marks the key revoked.
   Cache: 1 day; a revocation can take that long to reach caches.
 - Account deletion keeps revoked key objects (they warn importers) and deletes the rest.
+
+## Accounts
+
+Decision (2026-12-01): users can erase their account themselves (Settings → Delete account), as
+GDPR's right to erasure (Art. 17) asks. Hiding rows behind a "deleted" fact would not do: hidden
+data is still personal data. Wax can read more than it may seem; only message bodies are
+encrypted:
+
+- the email (`auth.users`), username, GitHub handles, gist ids and proof text;
+- key user IDs (usually `Name <email>`);
+- message metadata (who wrote to whom, when, how large; envelope headers are plain text);
+- sender statuses (who accepted or ignored whom), key challenges, timestamps.
+
+Rows are otherwise immutable. Erasure is the one exception: `service.delete_account` is the only
+caller of the `wax.purge` bypass, and it records an `account_deletions` row.
+
+`delete-account` erases, database first, then Storage, then the auth user (each step is safe to
+repeat; a failure after the database step is `unavailable`, and Retry finishes the job):
+
+- username, keys, revocations, key challenges, GitHub proofs and their removals;
+- every message the user sent or received, and its notification record: the other side loses its
+  copy too. A message is personal data of both; keeping one side with a placeholder would keep
+  the metadata (when, how large, with whom) that erasure is meant to remove;
+- sender statuses on both sides (the user's, and others' about them);
+- key files of keys that weren't revoked;
+- the auth user, with the email.
+
+Kept, and why:
+
+- **Revoked key files.** They warn anyone importing an old link that the key must not be used
+  (security of third parties). They still carry the key's user IDs.
+- **`account_deletions`**: user id, username, the key files to remove, when. The username stays
+  taken forever, so nobody can claim it and pose as the former user to their contacts; the key
+  file list lets a retry finish the job.
+- Not covered by the button: Supabase logs and backups, which expire on their own retention.
+
+| Error         | When                                                                    |
+| ------------- | ----------------------------------------------------------------------- |
+| `bad_request` | the typed username is not the caller's                                  |
+| `unavailable` | the rows are erased, but the key files or the auth user aren't: retry   |
 
 ## Avatars
 

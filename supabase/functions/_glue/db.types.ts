@@ -191,6 +191,10 @@ export type Database = {
           replaced_public_key: string;
         }[];
       };
+      delete_account: {
+        Args: { user_id: string; username: string };
+        Returns: string[];
+      };
       message_notified: { Args: { id: string }; Returns: undefined };
       own_key: {
         Args: { fingerprint: string; user_id: string };

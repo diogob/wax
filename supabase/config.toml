@@ -434,3 +434,7 @@ import_map = "../deno.json"
 [functions.send-message]
 verify_jwt = true
 import_map = "../deno.json"
+
+[functions.delete-account]
+verify_jwt = true
+import_map = "../deno.json"

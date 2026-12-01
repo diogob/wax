@@ -9,6 +9,8 @@ everything else on Supabase.
 
 ## Database
 
+- Rows are immutable. The one exception is account erasure (`service.delete_account`, the only
+  user of the `wax.purge` bypass; why: `docs/contracts.md` "## Accounts").
 - Store facts (events, history, `created_at`); derive states from them. Don't add a column that
   existing rows already determine; write a function instead (e.g. `private.is_hidden(message)`).
 
