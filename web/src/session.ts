@@ -21,7 +21,10 @@ function startSession(api: Api) {
       history.replaceState(null, "", location.pathname + location.hash);
     }
     const next = session ? { userId: session.user.id, email: session.user.email ?? "" } : null;
-    if (next?.userId === account.peek()?.userId) return;
+    // Same user as before (e.g. a token refresh): nothing to reload. While loading, account is
+    // undefined, so the first event always applies, including "signed out" (null).
+    const previous = account.peek();
+    if (previous !== undefined && next?.userId === previous?.userId) return;
     account.value = next;
     username.value = next ? undefined : null;
     profile.value = undefined;
