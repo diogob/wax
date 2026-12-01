@@ -6,9 +6,8 @@
 // Idempotent: revoking a revoked key (a retry, or another certificate) keeps the first
 // revocation and rewrites the file from it. Clients offer "Retry" and resend the same body.
 import { serviceClient } from "../_shared/db.ts";
-import { json } from "../_shared/errors.ts";
 import { readOwnKey, revokeOwnKey, storeRevocation, writeKeyFile } from "../_shared/keys.ts";
-import { readStrings, serveAuthenticated } from "../_shared/serve.ts";
+import { json, readStrings, serveAuthenticated } from "../_shared/serve.ts";
 
 serveAuthenticated(async (req, { userId }) => {
   const { fingerprint, revocation } = await readStrings(req, ["fingerprint", "revocation"]);

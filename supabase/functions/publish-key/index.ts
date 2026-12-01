@@ -7,7 +7,7 @@
 //                        the file upload failed): verified as the first time, only the file
 //                        is written again. Clients offer "Retry" and resend the same body.
 import { type ServiceClient, serviceClient } from "../_shared/db.ts";
-import { json, WaxError } from "../_shared/errors.ts";
+import { WaxError } from "../_shared/errors.ts";
 import {
   type PublishedKey,
   readCurrentKey,
@@ -16,7 +16,7 @@ import {
   writeKeyFile,
 } from "../_shared/keys.ts";
 import { type PublishableKey, readKeyToPublish, verifyClearsigned } from "../_shared/pgp.ts";
-import { readStrings, serveAuthenticated, siteUrl } from "../_shared/serve.ts";
+import { json, readStrings, serveAuthenticated, siteUrl } from "../_shared/serve.ts";
 import { type KeyChallenge, parseKeyChallenge } from "../_shared/statements.ts";
 
 serveAuthenticated(async (req, { userId }) => {
