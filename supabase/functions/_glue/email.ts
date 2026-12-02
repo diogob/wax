@@ -1,13 +1,7 @@
-// Email delivery over HTTP. With RESEND_API_KEY set, through Resend; otherwise through the
-// local stack's Mailpit (WAX_MAILPIT_URL, e.g. http://host.docker.internal:54324).
-// WAX_EMAIL_FROM is the sender address.
-type Email = { to: string; subject: string; text: string };
-
-function requireEnv(name: string): string {
-  const value = Deno.env.get(name);
-  if (!value) throw new Error(`${name} is not set`);
-  return value;
-}
+// Email delivery over HTTP, if configured: through Resend with RESEND_API_KEY, or through the
+// local stack's Mailpit with WAX_MAILPIT_URL (e.g. http://host.docker.internal:54324). Either
+// needs WAX_EMAIL_FROM, the sender address. With neither, there is no email.
+import type { SendEmail } from "../_domain/messages.ts";
 
 async function post(url: string, headers: Record<string, string>, body: unknown): Promise<void> {
   const response = await fetch(url, {
@@ -19,23 +13,28 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   await response.body?.cancel();
 }
 
-function sendEmail(email: Email): Promise<void> {
-  const from = requireEnv("WAX_EMAIL_FROM");
+/** The configured transport, or null when email isn't set up. */
+function emailTransport(): SendEmail | null {
+  const from = Deno.env.get("WAX_EMAIL_FROM");
   const resendKey = Deno.env.get("RESEND_API_KEY");
+  const mailpit = Deno.env.get("WAX_MAILPIT_URL");
+  if (!from || (!resendKey && !mailpit)) return null;
   if (resendKey) {
-    return post("https://api.resend.com/emails", { authorization: `Bearer ${resendKey}` }, {
-      from,
-      to: [email.to],
-      subject: email.subject,
-      text: email.text,
-    });
+    return (email) =>
+      post("https://api.resend.com/emails", { authorization: `Bearer ${resendKey}` }, {
+        from,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+      });
   }
-  return post(`${requireEnv("WAX_MAILPIT_URL")}/api/v1/send`, {}, {
-    From: { Email: from },
-    To: [{ Email: email.to }],
-    Subject: email.subject,
-    Text: email.text,
-  });
+  return (email) =>
+    post(`${mailpit}/api/v1/send`, {}, {
+      From: { Email: from },
+      To: [{ Email: email.to }],
+      Subject: email.subject,
+      Text: email.text,
+    });
 }
 
-export { sendEmail };
+export { emailTransport };

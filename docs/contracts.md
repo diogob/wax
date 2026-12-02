@@ -216,5 +216,8 @@ validity (which colour the seals, docs/ui.md); its levels avoid gpg's words on p
   client then reloads the unread count, and the inbox if it is open. Hosted projects must turn off
   public access to channels in the Realtime settings, or the policy is not enforced.
 - New-message email: sent for `new` (the knock) and `accepted` senders, never for `ignored`.
+  Optional: without an email transport (`RESEND_API_KEY`, or `WAX_MAILPIT_URL` locally, plus
+  `WAX_EMAIL_FROM`), none is sent and none is recorded, so resending a message notifies once email
+  is set up. Messages are stored either way; the inbox and live unread count are the notice.
 - Out of scope: a `known` status, introductions (later, as an explicit action by the introducer),
   signed vouching (`gpg --sign-key`).
