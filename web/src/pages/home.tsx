@@ -3,7 +3,7 @@ import type { Database } from "../../../supabase/functions/_glue/db.types.ts";
 import { fromRpc } from "../call.ts";
 import { useSession } from "../session.tsx";
 import type { Api } from "../supabase.ts";
-import { Handle, summary, useCall } from "../ui.tsx";
+import { Handle, summary, useCall, WaxSeal } from "../ui.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 type SearchResult = Database["api"]["CompositeTypes"]["search_result"];
@@ -28,7 +28,10 @@ function Home({ api }: { api: Api }) {
   }, [query]);
   return (
     <>
-      <h1>Wax</h1>
+      <h1 class="brand">
+        <WaxSeal />
+        <span>Wax</span>
+      </h1>
       <p>
         A directory of OpenPGP keys, linked to GitHub accounts, and a way to send signed, encrypted
         messages. Your private key never leaves your machine: Wax shows you gpg commands to run.

@@ -471,6 +471,37 @@ button.danger {
   opacity: 0.75;
 }
 
+/* Home page title: Wax's seal, centred, above the name. */
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  text-align: center;
+}
+
+.wax-seal {
+  width: 5rem;
+  height: 5rem;
+}
+
+.wax-mark,
+.wax-shine {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wax-mark {
+  stroke: color-mix(in srgb, var(--wax) 25%, black);
+}
+
+.wax-shine {
+  stroke: color-mix(in srgb, var(--wax) 45%, white);
+  opacity: 0.75;
+}
+
 .summary {
   display: flex;
   flex-direction: column;

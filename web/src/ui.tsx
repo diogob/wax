@@ -317,6 +317,21 @@ function Seal({ username, fingerprint }: { username: string; fingerprint?: strin
   );
 }
 
+// Wax's own seal for the home page: the default red, a fixed outline, and a W pressed into it,
+// drawn as one stroke so it takes the wax colours like a user's initial does.
+const wPath = "M13.5 14.5 L16.6 25.5 L20 17.5 L23.4 25.5 L26.5 14.5";
+
+function WaxSeal() {
+  return (
+    <svg class="seal wax-seal" viewBox="0 0 40 40" aria-hidden="true">
+      <path class="seal-wax" d={sealOutline("wax")} />
+      <circle class="seal-ring" cx="20" cy="20" r="11.5" />
+      <path class="wax-shine" d={wPath} transform="translate(0 0.8)" />
+      <path class="wax-mark" d={wPath} />
+    </svg>
+  );
+}
+
 function Handle({ username, fingerprint }: { username: string; fingerprint?: string | null }) {
   return (
     <span class="handle">
@@ -678,5 +693,6 @@ export {
   useCall,
   useMessage,
   useUi,
+  WaxSeal,
 };
 export type { UiState };
