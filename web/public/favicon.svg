@@ -1,0 +1,49 @@
+<!-- Wax's seal (WaxSeal in web/src/ui.tsx), with the colours from style.css written out. The
+     outline is sealOutline("wax"); regenerate it if that function changes. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <style>
+  .wax {
+    fill: #a3242f;
+  }
+  .ring {
+    fill: #a3242f;
+    stroke: #721920;
+    stroke-width: 1.2;
+  }
+  .mark,
+  .shine {
+    fill: none;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mark {
+    stroke: #29090c;
+  }
+  .shine {
+    stroke: #da9fa4;
+    opacity: 0.75;
+  }
+  @media (prefers-color-scheme: dark) {
+    .wax,
+    .ring {
+      fill: #d0505a;
+    }
+    .ring {
+      stroke: #92383f;
+    }
+    .mark {
+      stroke: #341417;
+    }
+    .shine {
+      stroke: #e7b3b7;
+    }
+  }
+  </style>
+  <path class="wax"
+    d="M 34.80 14.33 Q 34.80 19.11 36.50 23.31 Q 38.21 27.52 33.52 32.47 Q 28.82 37.42 24.83 38.56 Q 20.84 39.70 17.25 39.09 Q 13.66 38.49 9.30 34.40 Q 4.94 30.32 3.52 26.79 Q 2.09 23.26 2.15 20.25 Q 2.21 17.24 3.51 12.25 Q 4.81 7.27 9.10 4.29 Q 13.39 1.31 18.40 1.63 Q 23.42 1.95 27.54 3.91 Q 31.65 5.87 33.22 7.71 Q 34.80 9.55 34.80 14.33 Z" />
+  <circle class="ring" cx="20" cy="20" r="11.5" />
+  <path class="shine" d="M13.5 14.5 L16.6 25.5 L20 17.5 L23.4 25.5 L26.5 14.5"
+    transform="translate(0 0.8)" />
+  <path class="mark" d="M13.5 14.5 L16.6 25.5 L20 17.5 L23.4 25.5 L26.5 14.5" />
+</svg>
