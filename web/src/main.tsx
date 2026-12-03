@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { App } from "./app.tsx";
-import { connect } from "./supabase.ts";
+import * as supabase from "./supabase.ts";
 
-const api = await connect();
+const api = await supabase.api();
 render(<App api={api} />, document.getElementById("app")!);

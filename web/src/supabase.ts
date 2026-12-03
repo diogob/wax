@@ -5,6 +5,12 @@ type Api = SupabaseClient<Database, "api">;
 
 type Config = { supabaseUrl: string; supabasePublishableKey: string };
 
+// The client lives on globalThis, the one place meant for state shared across the page, so this
+// module stays stateless. The promise is stored, not the client, so concurrent first calls share it.
+declare global {
+  var waxApi: Promise<Api> | undefined;
+}
+
 /** Loads ./config.json (deployed next to index.html) and creates the client. */
 async function connect(): Promise<Api> {
   const res = await fetch("./config.json");
@@ -17,5 +23,11 @@ async function connect(): Promise<Api> {
   });
 }
 
-export { connect };
+/** The page's Supabase client: created on the first call, the same one afterwards. */
+function api(): Promise<Api> {
+  globalThis.waxApi ??= connect();
+  return globalThis.waxApi;
+}
+
+export { api };
 export type { Api };
