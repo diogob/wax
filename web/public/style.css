@@ -281,6 +281,31 @@ button.danger {
   color: var(--danger);
 }
 
+/* Small icon-only destructive button (e.g. remove a proof). */
+button.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-left: 0.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--danger);
+  vertical-align: middle;
+}
+
+button.icon-button:hover:not(:disabled) {
+  border-color: var(--danger);
+  filter: none;
+}
+
+button.icon-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
