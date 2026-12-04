@@ -476,7 +476,8 @@ function NeedsKey() {
 
 // `own`: the signed-in user's profile on #/me, where they add and remove proofs.
 function ProfileView({ api, profile, own }: { api: Api; profile: Profile; own?: boolean }) {
-  const { username, profile: mine } = useSession();
+  const { account, username, profile: mine } = useSession();
+  const { validity } = useUi();
   const keys = profile.keys ?? [];
   const key = currentKey(keys);
   const canSend = key && username.value && profile.username !== username.value &&
@@ -486,6 +487,12 @@ function ProfileView({ api, profile, own }: { api: Api; profile: Profile; own?: 
       <h1>
         <Handle username={profile.username!} fingerprint={key?.fingerprint} />
       </h1>
+      {account.value && Object.keys(validity.value).length === 0 && (
+        <Notice>
+          Seals are red until this browser knows how your gpg rates each key.{" "}
+          <a href="#/settings">Import your key validity in Settings</a> to colour them.
+        </Notice>
+      )}
       <h2>Key</h2>
       {key
         ? (
