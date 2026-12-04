@@ -575,6 +575,7 @@ function Proofs({ api, proofs, own }: { api: Api; proofs: ProfileProof[]; own?: 
                   aria-label={`Remove the @${proof.github} proof`}
                   disabled={busy}
                   onClick={() =>
+                    confirm(`Remove the @${proof.github} GitHub proof from your profile?`) &&
                     run(
                       async () => fromRpc(await api.rpc("remove_github_proof", { id: proof.id! })),
                       reloadProfile,
