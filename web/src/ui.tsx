@@ -168,6 +168,10 @@ function genKeyCommand(name: string, email: string): string {
   return `gpg --quick-gen-key ${quoted} future-default default 2y`;
 }
 
+// Installs a macOS passphrase dialog and points gpg-agent at it (then restarts the agent).
+const pinentryMacCommand = 'brew install pinentry-mac && echo "pinentry-program ' +
+  '$(brew --prefix)/bin/pinentry-mac" >> ~/.gnupg/gpg-agent.conf && gpgconf --kill gpg-agent';
+
 // Collapsed help for users without a key: name and email fields that fill in the gpg command.
 function GenerateKey() {
   const { account, username } = useSession();
@@ -176,6 +180,14 @@ function GenerateKey() {
   return (
     <details>
       <summary>Don't have a key yet?</summary>
+      <p>
+        Need gpg? macOS: <CopyCode text="brew install gnupg" />; Linux: your package manager's{" "}
+        <code>gnupg</code>; Windows: <a href="https://gpg4win.org">Gpg4win</a>.
+      </p>
+      <p class="hint">
+        On macOS, if gpg can't ask for your passphrase in the terminal, install a dialog:{" "}
+        <CopyCode text={pinentryMacCommand} />
+      </p>
       <p>Create one with gpg. The name and email become public on Wax.</p>
       <label>
         Name in your key (public, can differ from your Wax username)
