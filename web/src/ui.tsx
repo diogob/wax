@@ -46,6 +46,24 @@ function CopyBox({ text, hint }: { text: string; hint?: string }) {
   );
 }
 
+// Inline command that copies itself on click (preventDefault: inside a <label> it would focus the
+// input instead).
+function CopyCode({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async (event: Event) => {
+    event.preventDefault();
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <code class="copycode" title="Click to copy" onClick={copy}>
+      {text}
+      {copied ? " ✓ copied" : ""}
+    </code>
+  );
+}
+
 type Chosen = { name: string; text: string };
 
 // The command writes its output to a file; the user drops or picks that file here. `extra`
@@ -598,7 +616,7 @@ function PublishKey(
         {!replacing && !again && <GenerateKey />}
         <label>
           {replacing || again ? "Your new key's" : "Your key's"} fingerprint (shown by{" "}
-          <code>gpg --list-keys</code>)
+          <CopyCode text="gpg --list-keys" />)
           <input
             value={typed}
             placeholder="40 hex characters"

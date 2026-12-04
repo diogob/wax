@@ -603,3 +603,11 @@ button.danger {
 .messages li.new-sender p {
   margin: 0;
 }
+
+.copycode {
+  cursor: copy;
+}
+
+.copycode:hover {
+  text-decoration: underline dotted;
+}
