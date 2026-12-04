@@ -486,13 +486,21 @@ button.icon-button svg {
   dominant-baseline: central;
 }
 
+/* Light mode's wax is dark, so the letter is light there (a dark letter was hard to read at
+   text size); dark mode's wax is light, so the letter is dark. */
 .seal-letter {
-  fill: color-mix(in srgb, var(--wax) 25%, black);
+  fill: light-dark(
+    color-mix(in srgb, var(--wax) 15%, white),
+    color-mix(in srgb, var(--wax) 25%, black)
+  );
 }
 
-/* A light edge under the letter makes it read as pressed into the wax. */
+/* An edge under the letter, in the opposite shade, makes it read as pressed into the wax. */
 .seal-shine {
-  fill: color-mix(in srgb, var(--wax) 45%, white);
+  fill: light-dark(
+    color-mix(in srgb, var(--wax) 50%, black),
+    color-mix(in srgb, var(--wax) 45%, white)
+  );
   opacity: 0.75;
 }
 
