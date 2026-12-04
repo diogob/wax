@@ -160,7 +160,7 @@ function GenerateKey() {
       <summary>Don't have a key yet?</summary>
       <p>Create one with gpg. The name and email become public on Wax.</p>
       <label>
-        Name
+        Name in your key (public, can differ from your Wax username)
         <input value={name} onInput={(event) => setName(event.currentTarget.value)} />
       </label>
       <label>
