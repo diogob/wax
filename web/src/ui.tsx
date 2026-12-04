@@ -143,6 +143,42 @@ function clearsignCommand(statement: string, file: string, signers: string[] = [
   return `printf '%s\\n' '${statement}' \\\n  | gpg${users} --clearsign --output ${file}`;
 }
 
+/** Creates a key (Ed25519 signing + Curve25519 encryption subkey, 2 years) for "name <email>". */
+function genKeyCommand(name: string, email: string): string {
+  const userId = [name.trim(), email.trim() && `<${email.trim()}>`].filter(Boolean).join(" ");
+  const quoted = `'${userId.replaceAll("'", `'\\''`)}'`;
+  return `gpg --quick-gen-key ${quoted} future-default default 2y`;
+}
+
+// Collapsed help for users without a key: name and email fields that fill in the gpg command.
+function GenerateKey() {
+  const { account, username } = useSession();
+  const [name, setName] = useState(username.value ?? "");
+  const [email, setEmail] = useState(account.value?.email ?? "");
+  return (
+    <details>
+      <summary>Don't have a key yet?</summary>
+      <p>Create one with gpg. The name and email become public on Wax.</p>
+      <label>
+        Name
+        <input value={name} onInput={(event) => setName(event.currentTarget.value)} />
+      </label>
+      <label>
+        Email
+        <input
+          type="email"
+          value={email}
+          onInput={(event) => setEmail(event.currentTarget.value)}
+        />
+      </label>
+      <CopyBox
+        text={genKeyCommand(name, email)}
+        hint="gpg asks for a passphrase, then prints the fingerprint: paste it below. The key expires in 2 years; extend it with gpg --quick-set-expire."
+      />
+    </details>
+  );
+}
+
 // A file made in the browser, saved under `file` (the name the next command uses).
 function DownloadLink({ file, text }: { file: string; text: string }) {
   const [url, setUrl] = useState("");
@@ -559,6 +595,7 @@ function PublishKey(
         {again && (
           <Notice>Your key is revoked. Publish a new one, signed by the new key alone.</Notice>
         )}
+        {!replacing && !again && <GenerateKey />}
         <label>
           {replacing || again ? "Your new key's" : "Your key's"} fingerprint (shown by{" "}
           <code>gpg --list-keys</code>)
